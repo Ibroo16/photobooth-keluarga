@@ -585,6 +585,7 @@
 const APP_URL = 'https://ibroo16.github.io/photobooth-keluarga/';          // alamat online aplikasi (diisi saat deploy)
 const PEER_PREFIX = 'pbkeluarga-';
 const LOCKED_FOLDER_ID = '1ECi_i7N8ePu3alnysWcxIyHvPjNBjfZa';   // folder Drive permanen
+const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwMn6Ey5nhQXPgYUaBrG6lApz6WfrJtdPvJc3dn2GNTOHhcOUqC0shbIrfB2cvsM5Db/exec';   // Web App Apps Script keluarga
 const FOLDER_URL = 'https://drive.google.com/drive/folders/' + LOCKED_FOLDER_ID + '?usp=sharing';
 const POSES = ['Senyum paling lebar! 😁', 'Wajah kaget! 😮', 'Gaya lucu! 🤪', 'Peluk-pelukan! 🤗', 'Pose keren! 😎', 'Tunjuk kamera! 👉', 'Love sign! 🫶', 'Pura-pura ketawa! 😂', 'Gaya model! 💃', 'Tos bareng! 🙌', 'Muka serius! 🧐', 'Lompat! (kalau bisa) 🦘'];
 const $ = s => document.querySelector(s);
@@ -649,6 +650,7 @@ function initBooth() {
   };
   let S = { ...DEFAULTS };
   try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('pb-settings') || '{}') }; } catch (e) {}
+  if (!S.scriptUrl) S.scriptUrl = DEFAULT_SCRIPT_URL;
   const saveS = () => { try { localStorage.setItem('pb-settings', JSON.stringify(S)); } catch (e) {} };
 
   // Pengaturan dari QR "Photobooth di HP"
