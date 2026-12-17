@@ -229,9 +229,132 @@
     form.settings,.phones{grid-template-columns:1fr}
     @media (min-width:560px){.phones{grid-template-columns:1fr 1fr}}
   }
+
+  /* =====================================================================
+     LIQUID GLASS
+     ===================================================================== */
+  :root{
+    --g-fill:linear-gradient(150deg,rgba(255,255,255,.24) 0%,rgba(255,255,255,.08) 45%,rgba(255,255,255,.04) 70%,rgba(255,255,255,.14) 100%);
+    --g-fill-dark:linear-gradient(150deg,rgba(40,34,48,.62),rgba(22,18,28,.52));
+    --g-edge:rgba(255,255,255,.34);
+    --g-blur:blur(22px) saturate(190%) brightness(1.06);
+    --g-shadow:0 12px 34px rgba(0,0,0,.28),inset 0 1px 1px rgba(255,255,255,.65),inset 0 -1px 1px rgba(255,255,255,.14),inset 0 0 22px rgba(255,255,255,.07);
+    --g-spring:cubic-bezier(.34,1.56,.64,1);
+  }
+  .pill,.icon,.group,.looktoggle,.modes,.tpl,#toast,#shotInfo,#recBar,.wa input,.rview,.masonry button,.plat > div,.pcard,.lockrow,.tile,
+  .btn:not(.primary):not(.danger),#recStop,.rtpl .chip{
+    background:var(--g-fill) !important;
+    -webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur);
+    border:1px solid var(--g-edge) !important;
+    box-shadow:var(--g-shadow);
+    position:relative;isolation:isolate;
+  }
+  /* kilau mengikuti kursor */
+  .pill::before,.icon::before,.group::before,.looktoggle::before,.modes::before,.tpl::before,.btn::before,.shutter::before,.rview::before,.pcard::before,.plat > div::before{
+    content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;
+    background:radial-gradient(120% 90% at var(--mx,25%) var(--my,0%),rgba(255,255,255,.38),rgba(255,255,255,0) 55%);
+    opacity:.9;transition:opacity .3s;
+  }
+  /* garis tepi berkilau */
+  .icon::after,.modes::after,.looktoggle::after,.btn::after,.tpl::after{
+    content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;padding:1px;
+    background:linear-gradient(135deg,rgba(255,255,255,.9),rgba(255,255,255,.05) 40%,rgba(255,255,255,0) 60%,rgba(255,255,255,.55));
+    -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;
+  }
+  .icon,.btn,.chip,.tpl,.looktoggle,.modes .chip{transition:transform .35s var(--g-spring),background .25s,box-shadow .25s,color .2s}
+  .icon:hover,.btn:hover,.tpl:hover,.looktoggle:hover{transform:translateY(-2px) scale(1.04)}
+  .icon:active,.btn:active,.tpl:active,.chip:active,.looktoggle:active{transform:scale(.92)}
+  .icon{color:#fff}
+  .icon svg{filter:drop-shadow(0 1px 2px rgba(0,0,0,.35))}
+
+  /* latar atas/bawah lebih ringan supaya kaca terlihat */
+  .top{background:linear-gradient(rgba(0,0,0,.35),rgba(0,0,0,0)) !important}
+  .controls{background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.38) 60%) !important}
+
+  /* chip & pilihan aktif: kaca terang */
+  .chip{color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.35)}
+  .chip[aria-pressed=true]{
+    background:linear-gradient(160deg,rgba(255,255,255,.95),rgba(255,255,255,.72)) !important;color:#17121a !important;text-shadow:none;
+    box-shadow:0 4px 14px rgba(0,0,0,.25),inset 0 1px 0 #fff,inset 0 -2px 6px rgba(0,0,0,.08);
+  }
+  .group{border-radius:18px;padding:5px}
+  .glabel{color:#ffd79a;text-shadow:0 1px 2px rgba(0,0,0,.4)}
+  .tpl{border-radius:16px;padding:6px}
+  .tpl img{border-radius:9px;box-shadow:0 4px 12px rgba(0,0,0,.25)}
+  .tpl span{color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+  .tpl[aria-pressed=true]{background:linear-gradient(160deg,rgba(255,215,150,.55),rgba(255,180,90,.25)) !important;border-color:rgba(255,230,190,.9) !important;box-shadow:0 0 0 2px rgba(255,205,130,.55),0 12px 30px rgba(0,0,0,.3),inset 0 1px 1px #fff}
+
+  /* pemilih mode dengan "tetesan" kaca yang meluncur */
+  .modes{border-radius:999px;padding:5px;position:relative}
+  .modes .chip{position:relative;z-index:1;background:transparent !important;box-shadow:none;color:#fff}
+  .modes .chip[aria-pressed=true]{background:transparent !important;color:#17121a !important}
+  .modes .thumb{position:absolute;top:5px;bottom:5px;left:5px;width:60px;border-radius:999px;z-index:0;
+    background:linear-gradient(160deg,rgba(255,255,255,.97),rgba(255,255,255,.75));
+    box-shadow:0 6px 18px rgba(0,0,0,.28),inset 0 1px 0 #fff,inset 0 -3px 8px rgba(0,0,0,.08);
+    transition:left .5s var(--g-spring),width .5s var(--g-spring)}
+
+  /* tombol rana: cincin kaca + inti berkilau */
+  .shutter{border:0 !important;padding:9px;position:relative;isolation:isolate;
+    background:linear-gradient(150deg,rgba(255,255,255,.55),rgba(255,255,255,.14)) !important;
+    -webkit-backdrop-filter:blur(16px) saturate(180%);backdrop-filter:blur(16px) saturate(180%);
+    box-shadow:0 14px 40px rgba(0,0,0,.35),inset 0 2px 2px rgba(255,255,255,.9),inset 0 -2px 3px rgba(255,255,255,.25),0 0 0 1px rgba(255,255,255,.45)}
+  .shutter span{position:relative;box-shadow:inset 0 3px 6px rgba(255,255,255,.55),inset 0 -6px 12px rgba(0,0,0,.18),0 4px 12px rgba(0,0,0,.25)}
+  .shutter span::after{content:'';position:absolute;left:18%;top:10%;width:64%;height:38%;border-radius:50%;background:linear-gradient(rgba(255,255,255,.75),rgba(255,255,255,0))}
+  .shutter:active{animation:squish .5s var(--g-spring)}
+  @keyframes squish{0%{transform:scale(1)}30%{transform:scale(.86,.92)}60%{transform:scale(1.06,1.02)}100%{transform:scale(1)}}
+
+  /* hitung mundur: gelembung kaca */
+  #count span{border:1px solid rgba(255,255,255,.55) !important;
+    background:radial-gradient(circle at 30% 25%,rgba(255,255,255,.45),rgba(255,255,255,.08) 45%,rgba(255,255,255,.04)) !important;
+    -webkit-backdrop-filter:blur(14px) saturate(180%);backdrop-filter:blur(14px) saturate(180%);
+    box-shadow:0 30px 80px rgba(0,0,0,.35),inset 0 4px 10px rgba(255,255,255,.6),inset 0 -10px 30px rgba(255,255,255,.12) !important}
+
+  /* dialog kaca gelap */
+  dialog{background:var(--g-fill-dark) !important;-webkit-backdrop-filter:blur(40px) saturate(180%);backdrop-filter:blur(40px) saturate(180%);
+    border:1px solid rgba(255,255,255,.22) !important;box-shadow:0 30px 90px rgba(0,0,0,.5),inset 0 1px 1px rgba(255,255,255,.35) !important;border-radius:28px !important}
+  dialog::backdrop{background:rgba(12,8,18,.28) !important;-webkit-backdrop-filter:blur(12px) saturate(140%);backdrop-filter:blur(12px) saturate(140%)}
+  .dlg-head,.dlg-foot{border-color:rgba(255,255,255,.12) !important}
+  .btn{border-radius:16px}
+  .btn.primary{background:linear-gradient(160deg,#ffd38a,#f2a64a) !important;border:1px solid rgba(255,240,210,.9) !important;color:#2a1706 !important;
+    box-shadow:0 10px 26px rgba(242,166,74,.35),inset 0 1px 1px #fff,inset 0 -2px 6px rgba(150,80,10,.25);position:relative;isolation:isolate}
+  .btn.danger{background:linear-gradient(160deg,rgba(255,120,110,.32),rgba(255,80,70,.14)) !important;border:1px solid rgba(255,170,160,.45) !important;color:#ffd2cc !important;
+    -webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur);position:relative;isolation:isolate}
+  .btn.danger.solid{background:linear-gradient(160deg,#ff8a7a,#e5484d) !important;color:#2a0707 !important}
+  .wa .btn{background:linear-gradient(160deg,#5ef08f,#22c55e) !important;border:1px solid rgba(220,255,230,.8) !important;color:#062411 !important;position:relative;isolation:isolate}
+  .field input,.field select,.wa input{background:rgba(255,255,255,.08) !important;border:1px solid rgba(255,255,255,.22) !important;border-radius:14px !important;box-shadow:inset 0 1px 2px rgba(0,0,0,.2)}
+  .result img.main,.result video.main{border-radius:18px;box-shadow:0 20px 50px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.15)}
+  .qr{border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+  #toast{border-radius:18px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.4)}
+  #shotInfo{border-radius:24px;text-shadow:0 1px 3px rgba(0,0,0,.4)}
+  #recBar{border-radius:999px}
+  #recStop{color:#fff;font-weight:700}
+  .pill{color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.4)}
+  .badge{box-shadow:0 2px 8px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.6)}
+  #installBtn{background:linear-gradient(160deg,#ffd38a,#f2a64a) !important;border-color:rgba(255,240,210,.9) !important;color:#2a1706}
+
+  /* efek bias kaca (Chrome/Edge) */
+  html.lg-refract .icon,html.lg-refract .modes,html.lg-refract .looktoggle,html.lg-refract .shutter{
+    -webkit-backdrop-filter:url(#lgRefract) blur(10px) saturate(190%) brightness(1.06);backdrop-filter:url(#lgRefract) blur(10px) saturate(190%) brightness(1.06)}
+
+  /* latar aurora untuk remote & galeri */
+  html:has(body[data-mode=remote]),html:has(body[data-mode=gallery]){background:#0d0a14}
+  body[data-mode=remote],body[data-mode=gallery]{background:transparent !important}
+  body[data-mode=remote]::before,body[data-mode=gallery]::before{content:'';position:fixed;inset:-25%;z-index:-1;pointer-events:none;
+    background:radial-gradient(40% 35% at 20% 25%,rgba(255,138,92,.55),transparent 70%),radial-gradient(38% 40% at 80% 20%,rgba(140,92,255,.5),transparent 70%),
+               radial-gradient(45% 40% at 60% 85%,rgba(45,212,191,.42),transparent 70%),radial-gradient(30% 30% at 15% 85%,rgba(255,92,170,.4),transparent 70%);
+    filter:blur(40px);animation:aurora 22s ease-in-out infinite alternate}
+  @keyframes aurora{0%{transform:translate(0,0) rotate(0)}50%{transform:translate(4%,-3%) rotate(8deg) scale(1.05)}100%{transform:translate(-3%,4%) rotate(-6deg)}}
+  .rview{border-radius:28px}
+  .rcount{background:rgba(20,15,28,.45) !important;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
+  .masonry button{border-radius:20px !important;padding:6px !important}
+  .masonry img{border-radius:15px}
+  #lightbox{background:rgba(10,8,15,.55) !important;-webkit-backdrop-filter:blur(30px) saturate(160%);backdrop-filter:blur(30px) saturate(160%)}
+  .ghead h1{text-shadow:0 2px 20px rgba(0,0,0,.35)}
+  @media (prefers-reduced-motion:reduce){body[data-mode=remote]::before,body[data-mode=gallery]::before{animation:none}.modes .thumb{transition:none}}
 </style>
 </head>
 <body data-mode="none">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="lgRefract" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="0.012 0.018" numOctaves="2" seed="7" result="n"/><feGaussianBlur in="n" stdDeviation="2.5" result="nb"/><feDisplacementMap in="SourceGraphic" in2="nb" scale="26" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
 
 <!-- ================= BOOTH ================= -->
 <section id="booth" class="mode">
@@ -466,6 +589,15 @@ const b64d = s => decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_
 async function keepAwake() { try { if ('wakeLock' in navigator && document.visibilityState === 'visible') await navigator.wakeLock.request('screen'); } catch (e) {} }
 document.addEventListener('visibilitychange', keepAwake);
 
+/* ---- liquid glass: bias kaca di Chromium & kilau yang mengikuti kursor ---- */
+try { if ((navigator.userAgentData?.brands || []).some(b => /Chromium|Google Chrome|Microsoft Edge/.test(b.brand))) document.documentElement.classList.add('lg-refract'); } catch (e) {}
+const GLASS = '.pill,.icon,.group,.looktoggle,.modes,.tpl,.btn,.shutter,.rview,.pcard,.plat > div';
+document.addEventListener('pointermove', e => {
+  const el = e.target.closest?.(GLASS); if (!el) return;
+  const r = el.getBoundingClientRect();
+  el.style.setProperty('--mx', ((e.clientX - r.left) / r.width * 100).toFixed(1) + '%');
+  el.style.setProperty('--my', ((e.clientY - r.top) / r.height * 100).toFixed(1) + '%');
+}, { passive: true });
 /* ---- aplikasi terpasang (PWA) ---- */
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
@@ -552,11 +684,12 @@ function initBooth() {
       });
     });
     document.body.dataset.cmode = S.mode;
-    const mc = $('#modeChips'); mc.innerHTML = '';
+    const mc = $('#modeChips'); mc.innerHTML = '<span class="thumb"></span>';
     Object.entries(MODES).forEach(([k, v]) => {
       const b = document.createElement('button'); b.className = 'chip'; b.textContent = v.label; b.setAttribute('aria-pressed', S.mode === k);
       b.onclick = () => { b.blur(); setMode(k); }; mc.appendChild(b);
     });
+    placeThumb();
     $('#shutHint').innerHTML = MODES[S.mode].hint;
     document.querySelectorAll('#tplRail .tpl').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === S.template));
   }
@@ -585,6 +718,13 @@ function initBooth() {
     if (key === 'sticker' && val !== 'none') ensureStickers();
     const btn = $('#' + key + 'Chips').querySelector('[aria-pressed=true]'); btn?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
   }
+  let thumbPos = null;
+  function placeThumb() {
+    const mc = $('#modeChips'), th = mc.querySelector('.thumb'), act = mc.querySelector('[aria-pressed=true]'); if (!th || !act) return;
+    if (thumbPos) { th.style.transition = 'none'; th.style.left = thumbPos.l + 'px'; th.style.width = thumbPos.w + 'px'; void th.offsetWidth; th.style.transition = ''; }
+    requestAnimationFrame(() => { if (!act.offsetWidth) return; thumbPos = { l: act.offsetLeft, w: act.offsetWidth }; th.style.left = thumbPos.l + 'px'; th.style.width = thumbPos.w + 'px'; });
+  }
+  window.addEventListener('resize', () => { thumbPos = null; placeThumb(); });
   function setMode(m) { if (!MODES[m] || busy) return; S.mode = m; saveS(); applyLook(); broadcastState(); }
   /* ---- stiker wajah ---- */
   let liveFaces = [], detBusy = false, lostFrames = 0;
