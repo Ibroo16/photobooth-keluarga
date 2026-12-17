@@ -36,8 +36,24 @@ const EFFECTS = {
   sinar:    { label: 'Sinar Matahari' },
   kembar:   { label: 'Kembar' },
   pixel:    { label: 'Pixel 8-bit' },
-  halftone: { label: 'Halftone Komik' }
+  halftone: { label: 'Halftone Komik' },
+  garis:    { label: 'Garis Neon' },
+  sketsa:   { label: 'Sketsa Pensil' },
+  popart:   { label: 'Pop Art 4 Warna' },
+  termal:   { label: 'Kamera Termal' },
+  negatif:  { label: 'Negatif Film' },
+  kaleido:  { label: 'Kaleidoskop' },
+  gelembung:{ label: 'Gelembung' },
+  kelopak:  { label: 'Kelopak Bunga' },
+  miniatur: { label: 'Miniatur' },
+  disko:    { label: 'Lampu Disko' }
 };
+/* palet kamera termal */
+const HEAT = (() => { const stops = [[0, 0, 0, 30], [.2, 40, 0, 140], [.4, 150, 0, 160], [.6, 230, 40, 40], [.8, 255, 160, 0], [1, 255, 255, 200]], L = new Uint8ClampedArray(256 * 3);
+  for (let i = 0; i < 256; i++) { const t = i / 255; let k = 0; while (k < stops.length - 2 && t > stops[k + 1][0]) k++; const a = stops[k], b = stops[k + 1], f = (t - a[0]) / (b[0] - a[0]);
+    for (let c = 0; c < 3; c++) L[i * 3 + c] = a[c + 1] + (b[c + 1] - a[c + 1]) * f; } return L; })();
+const HUE = (() => { const L = new Uint8ClampedArray(256 * 3); for (let i = 0; i < 256; i++) { const t = i / 256; L[i * 3] = 255 * (.5 + .5 * Math.cos(6.283 * t)); L[i * 3 + 1] = 255 * (.5 + .5 * Math.cos(6.283 * (t + .33))); L[i * 3 + 2] = 255 * (.5 + .5 * Math.cos(6.283 * (t + .67))); } return L; })();
+const POP = [[[30, 20, 90], [255, 60, 140], [255, 230, 80]], [[0, 70, 90], [255, 120, 0], [120, 255, 220]], [[90, 0, 60], [40, 200, 255], [255, 255, 160]], [[20, 60, 20], [255, 80, 80], [180, 255, 120]]];
 
 function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function mk(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
@@ -211,6 +227,86 @@ function applyEffect(ctx, w, h, id, frame) {
       ctx.fillStyle = `rgb(${Math.min(255, R * boost) | 0},${Math.min(255, G * boost) | 0},${Math.min(255, B * boost) | 0})`;
       ctx.beginPath(); ctx.arc(xx * cell + cell / 2 + (yy % 2 ? cell / 2 : 0), yy * cell + cell / 2, rad, 0, 6.2832); ctx.fill();
     }
+  } else if (id === 'garis' || id === 'sketsa' || id === 'termal' || id === 'negatif' || id === 'popart') {
+    if (id === 'popart') {
+      const hw = Math.ceil(w / 2), hh = Math.ceil(h / 2), t = mk(hw, hh); t.getContext('2d').drawImage(ctx.canvas, 0, 0, hw, hh);
+      for (let q = 0; q < 4; q++) ctx.drawImage(t, (q % 2) * hw, (q >> 1) * hh, hw, hh);
+    }
+    const im = ctx.getImageData(0, 0, w, h), d = im.data, n = w * h;
+    if (id === 'termal' || id === 'negatif' || id === 'popart') {
+      const hw = Math.ceil(w / 2), hh = Math.ceil(h / 2);
+      for (let i = 0, p = 0; p < n; p++, i += 4) {
+        const l = .299 * d[i] + .587 * d[i + 1] + .114 * d[i + 2];
+        if (id === 'termal') { const k = (l | 0) * 3; d[i] = HEAT[k]; d[i + 1] = HEAT[k + 1]; d[i + 2] = HEAT[k + 2]; }
+        else if (id === 'negatif') { d[i] = 255 - d[i] * .95; d[i + 1] = 245 - d[i + 1] * .9; d[i + 2] = 235 - d[i + 2] * .85; }
+        else { const xx = p % w, yy = (p / w) | 0, q = (xx >= hw ? 1 : 0) + (yy >= hh ? 2 : 0), c = POP[q][l < 85 ? 0 : l < 160 ? 1 : 2]; d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; }
+      }
+    } else {
+      const L = new Float32Array(n); for (let i = 0, p = 0; p < n; p++, i += 4) L[p] = .299 * d[i] + .587 * d[i + 1] + .114 * d[i + 2];
+      if (id === 'garis') {
+        const fh = ((frame || 0) * 1) | 0;
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+          const p = y * w + x, i = p * 4;
+          if (x === 0 || y === 0 || x === w - 1 || y === h - 1) { d[i] = d[i + 1] = d[i + 2] = 0; continue; }
+          const gx = -L[p - w - 1] - 2 * L[p - 1] - L[p + w - 1] + L[p - w + 1] + 2 * L[p + 1] + L[p + w + 1];
+          const gy = -L[p - w - 1] - 2 * L[p - w] - L[p - w + 1] + L[p + w - 1] + 2 * L[p + w] + L[p + w + 1];
+          const m2 = gx * gx + gy * gy;
+          if (m2 < 900) { d[i] *= .12; d[i + 1] *= .12; d[i + 2] *= .14; continue; }
+          const m = m2 > 67600 ? 1 : Math.sqrt(m2) / 260, glow = m * m * 1.6, hk = (((x / w + y / h) * 128 + fh) & 255) * 3;
+          d[i] = d[i] * .12 + HUE[hk] * glow; d[i + 1] = d[i + 1] * .12 + HUE[hk + 1] * glow; d[i + 2] = d[i + 2] * .14 + HUE[hk + 2] * glow;
+        }
+      } else {
+        const sw = Math.max(4, Math.round(w / 8)), sh = Math.max(4, Math.round(h / 8)), t = mk(sw, sh), tx = t.getContext('2d', { willReadFrequently: true });
+        tx.drawImage(ctx.canvas, 0, 0, sw, sh); const b2 = mk(w, h), bx = b2.getContext('2d', { willReadFrequently: true }); bx.imageSmoothingQuality = 'high'; bx.drawImage(t, 0, 0, w, h);
+        const bd = bx.getImageData(0, 0, w, h).data;
+        for (let i = 0, p = 0; p < n; p++, i += 4) {
+          const bl = .299 * bd[i] + .587 * bd[i + 1] + .114 * bd[i + 2] + 1;
+          let v = Math.min(255, L[p] * 255 / bl); v = 255 - (255 - v) * 1.6; v = v < 0 ? 0 : v;
+          d[i] = v * .98 + 4; d[i + 1] = v * .96 + 4; d[i + 2] = v * .9 + 8;
+        }
+      }
+    }
+    ctx.putImageData(im, 0, 0);
+  } else if (id === 'kaleido') {
+    const hw = Math.ceil(w / 2), hh = Math.ceil(h / 2), t = mk(hw, hh);
+    t.getContext('2d').drawImage(ctx.canvas, w * .3, h * .22, w * .2, h * .38, 0, 0, hw, hh);
+    ctx.drawImage(t, 0, 0);
+    ctx.save(); ctx.translate(w, 0); ctx.scale(-1, 1); ctx.drawImage(t, 0, 0); ctx.restore();
+    ctx.save(); ctx.translate(0, h); ctx.scale(1, -1); ctx.drawImage(t, 0, 0); ctx.restore();
+    ctx.save(); ctx.translate(w, h); ctx.scale(-1, -1); ctx.drawImage(t, 0, 0); ctx.restore();
+  } else if (id === 'gelembung' || id === 'kelopak') {
+    const r = rng(id === 'gelembung' ? 5 : 13), n = id === 'gelembung' ? 30 : 40, t = (frame || 0), m = Math.min(w, h);
+    for (let i = 0; i < n; i++) {
+      const bx = r() * w, by = r(), sp = .3 + r() * .7, ph = r() * 6.3;
+      if (id === 'gelembung') {
+        const rad = m * (.015 + r() * .05), y = h * 1.1 - ((by * h * 1.2 + t * sp * m * .005) % (h * 1.3)), xx = bx + Math.sin(t * .03 + ph) * m * .03;
+        const g = ctx.createRadialGradient(xx - rad * .35, y - rad * .35, rad * .05, xx, y, rad);
+        g.addColorStop(0, 'rgba(255,255,255,.85)'); g.addColorStop(.25, 'rgba(255,255,255,.12)'); g.addColorStop(.8, 'rgba(160,220,255,.12)'); g.addColorStop(.95, 'rgba(255,180,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(xx, y, rad, 0, 6.2832); ctx.fill();
+      } else {
+        const sz = m * (.012 + r() * .016), y = ((by * h * 1.2 + t * sp * m * .004) % (h * 1.2)) - h * .1, xx = bx + Math.sin(t * .04 + ph) * m * .05;
+        ctx.save(); ctx.translate(xx, y); ctx.rotate(t * .03 * (i % 2 ? 1 : -1) + ph); ctx.fillStyle = ['#ffc4d6', '#ffafcc', '#ffe5ec', '#fb6f92'][i % 4]; ctx.globalAlpha = .92;
+        ctx.beginPath(); ctx.moveTo(0, -sz); ctx.bezierCurveTo(sz * 1.1, -sz * .6, sz * .8, sz * .9, 0, sz); ctx.bezierCurveTo(-sz * .8, sz * .9, -sz * 1.1, -sz * .6, 0, -sz); ctx.fill(); ctx.restore();
+      }
+    }
+  } else if (id === 'miniatur') {
+    const sw = Math.max(4, Math.round(w / 9)), sh = Math.max(4, Math.round(h / 9)), t = mk(sw, sh); t.getContext('2d').drawImage(ctx.canvas, 0, 0, sw, sh);
+    const b2 = mk(w, h), bx = b2.getContext('2d'); bx.imageSmoothingQuality = 'high'; bx.drawImage(t, 0, 0, w, h);
+    bx.globalCompositeOperation = 'destination-out';
+    const g = bx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(.34, 'rgba(0,0,0,1)'); g.addColorStop(.62, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    bx.fillStyle = g; bx.fillRect(0, 0, w, h);
+    ctx.drawImage(b2, 0, 0);
+    ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = .35; ctx.fillStyle = '#ffd27a'; ctx.fillRect(0, 0, w, h);
+  } else if (id === 'disko') {
+    const t = (frame || 0) * .03, m = Math.min(w, h);
+    ctx.fillStyle = 'rgba(10,0,25,.35)'; ctx.fillRect(0, 0, w, h);
+    ctx.globalCompositeOperation = 'screen';
+    [['255,40,150', 0], ['40,200,255', 1.6], ['255,220,40', 3.1], ['140,80,255', 4.4]].forEach(([c, ph]) => {
+      const x = w * (.5 + .38 * Math.sin(t + ph)), y = h * (.45 + .32 * Math.cos(t * 1.3 + ph)), rr2 = m * .45;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, rr2); g.addColorStop(0, `rgba(${c},.75)`); g.addColorStop(1, `rgba(${c},0)`); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    });
+    ctx.globalCompositeOperation = 'source-over';
+    const r = rng(3 + ((frame || 0) >> 3)); for (let i = 0; i < 26; i++) { ctx.fillStyle = `rgba(255,255,255,${.4 + r() * .5})`; ctx.beginPath(); ctx.arc(r() * w, r() * h, m * (.003 + r() * .006), 0, 6.2832); ctx.fill(); }
   } else if (id === 'grain') {
     ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = .5; ctx.drawImage(overlay('grain', w, h, ((frame || 0) >> 2) % 3), 0, 0);
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = .55; ctx.drawImage(overlay('vignette', w, h), 0, 0);
