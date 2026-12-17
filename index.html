@@ -230,6 +230,16 @@
     @media (min-width:560px){.phones{grid-template-columns:1fr 1fr}}
   }
 
+  .namebox{display:flex;align-items:center;gap:6px;border-radius:999px;padding:4px 4px 4px 14px;min-width:min(340px,80vw)}
+  .namebox svg{width:16px;height:16px;stroke:#fff;fill:none;stroke-width:2;flex:none;opacity:.85}
+  .namebox input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:#fff;font:600 15px Inter,system-ui,sans-serif;padding:7px 4px;text-shadow:0 1px 2px rgba(0,0,0,.35)}
+  .namebox input::placeholder{color:rgba(255,255,255,.7)}
+  .namebox button{border:0;width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.22);color:#fff;font-size:17px;line-height:1;display:none}
+  .namebox.has button{display:block}
+  .namebox.has{box-shadow:0 0 0 2px rgba(255,205,130,.75),var(--g-shadow) !important}
+  .rname{display:flex;align-items:center;gap:8px;border-radius:18px;padding:6px 6px 6px 14px}
+  .rname input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:#fff;font:600 16px Inter,system-ui,sans-serif;padding:8px 2px}
+  .rname input::placeholder{color:rgba(255,255,255,.65)}
   /* =====================================================================
      LIQUID GLASS
      ===================================================================== */
@@ -241,7 +251,7 @@
     --g-shadow:0 12px 34px rgba(0,0,0,.28),inset 0 1px 1px rgba(255,255,255,.65),inset 0 -1px 1px rgba(255,255,255,.14),inset 0 0 22px rgba(255,255,255,.07);
     --g-spring:cubic-bezier(.34,1.56,.64,1);
   }
-  .pill,.icon,.group,.looktoggle,.modes,.tpl,#toast,#shotInfo,#recBar,.wa input,.rview,.masonry button,.plat > div,.pcard,.lockrow,.tile,
+  .pill,.icon,.group,.looktoggle,.modes,.tpl,.namebox,.rname,#toast,#shotInfo,#recBar,.wa input,.rview,.masonry button,.plat > div,.pcard,.lockrow,.tile,
   .btn:not(.primary):not(.danger),#recStop,.rtpl .chip{
     background:var(--g-fill) !important;
     -webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur);
@@ -396,6 +406,11 @@
         <div class="looks"><div class="group" id="filterChips"></div><div class="group" id="effectChips"></div><div class="group" id="stickerChips"></div></div>
       </div>
       <div class="shutwrap">
+        <label class="namebox" id="nameBox" title="Nama ini akan tercetak di foto">
+          <svg viewBox="0 0 24 24"><path d="M20 21a8 8 0 0 0-16 0"/><circle cx="12" cy="8" r="4"/></svg>
+          <input id="guestName" maxlength="40" autocomplete="off" placeholder="Nama tamu (opsional)">
+          <button type="button" id="nameClear" title="Hapus nama">×</button>
+        </label>
         <div class="modes" id="modeChips"></div>
         <button class="shutter" id="shoot" title="Ambil foto"><span></span></button>
         <div class="hint kb" id="shutHint">Tekan tombol atau <b>Spasi</b></div>
@@ -491,6 +506,7 @@
       <label class="check"><input type="checkbox" name="sound"> Bunyi hitung mundur</label>
       <label class="check"><input type="checkbox" name="prompts"> Tantangan pose seru sebelum memotret</label>
       <label class="check"><input type="checkbox" name="confetti"> Animasi konfeti setelah memotret</label>
+      <label class="check"><input type="checkbox" name="clearName"> Kosongkan nama tamu setelah foto selesai</label>
       <div class="section">Google Drive</div>
       <div class="field full"><label>Folder tujuan (terkunci, tidak bisa diganti)</label>
         <div class="lockrow">🔒 <b>Folder Photobooth Keluarga</b><span id="folderIdTxt"></span><a class="btn" id="folderLink" target="_blank" rel="noopener" style="margin-left:auto;padding:7px 12px">Buka folder</a></div></div>
@@ -534,6 +550,7 @@
       <div class="rcount" id="rCount"></div>
     </div>
     <div class="rlinks" id="rLinks"></div>
+    <label class="rname"><input id="rName" maxlength="40" autocomplete="off" placeholder="Ketik nama kamu (tercetak di foto)"></label>
     <div class="rtpl" id="rMode"></div>
     <div class="rtpl" id="rTpl"></div>
     <div class="rtpl" id="rFilter"></div>
@@ -627,7 +644,7 @@ function initBooth() {
   const DEFAULTS = {
     title: 'Kumpul Keluarga Besar', subtitle: '17 Desember 2026',
     countdown: 3, autoClose: 20, mirror: true, sound: true,
-    template: 'klasik', filter: 'none', effect: 'none', cameraId: '', facing: 'user', prompts: true, confetti: true, hideLooks: false, mode: 'foto', sticker: 'none', msgSeconds: 15,
+    template: 'klasik', filter: 'none', effect: 'none', cameraId: '', facing: 'user', prompts: true, confetti: true, hideLooks: false, mode: 'foto', sticker: 'none', msgSeconds: 15, clearName: true,
     scriptUrl: '', secret: '', share: true, room: ''
   };
   let S = { ...DEFAULTS };
@@ -654,6 +671,17 @@ function initBooth() {
   if (!STK[S.sticker]) S.sticker = 'none';
   const kindName = r => r.kind === 'boomerang' ? 'boomerang' : r.kind === 'ucapan' ? 'video ucapan' : 'foto';
   const isVideo = r => /^video\//.test(r.mime || '');
+  /* ---- nama tamu ---- */
+  let guest = '';
+  const cleanName = v => String(v || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+  const subWithName = () => guest ? (S.subtitle ? `${guest}  ·  ${S.subtitle}` : guest) : S.subtitle;
+  const withName = () => Object.assign({}, S, { subtitle: subWithName(), guest, baseSubtitle: S.subtitle });
+  function setGuest(v, fromRemote) {
+    guest = cleanName(v);
+    const inp = $('#guestName'); if (inp && (fromRemote || document.activeElement !== inp)) inp.value = guest;
+    $('#nameBox').classList.toggle('has', !!guest);
+    if (!fromRemote) broadcast({ t: 'name', v: guest });
+  }
   const tpl = () => PB.byId(S.template);
 
   /* ---- penyimpanan lokal ---- */
@@ -725,6 +753,9 @@ function initBooth() {
     requestAnimationFrame(() => { if (!act.offsetWidth) return; thumbPos = { l: act.offsetLeft, w: act.offsetWidth }; th.style.left = thumbPos.l + 'px'; th.style.width = thumbPos.w + 'px'; });
   }
   window.addEventListener('resize', () => { thumbPos = null; placeThumb(); });
+  $('#guestName').addEventListener('input', e => setGuest(e.target.value));
+  $('#guestName').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); shoot(); } });
+  $('#nameClear').onclick = e => { e.preventDefault(); setGuest(''); $('#guestName').value = ''; };
   function setMode(m) { if (!MODES[m] || busy) return; S.mode = m; saveS(); applyLook(); broadcastState(); }
   /* ---- stiker wajah ---- */
   let liveFaces = [], detBusy = false, lostFrames = 0;
@@ -897,7 +928,7 @@ function initBooth() {
     const g = x.createLinearGradient(0, H * .78, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.6)'); x.fillStyle = g; x.fillRect(0, H * .78, W, H * .22);
     x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle';
     x.font = `700 ${Math.round(W * .085)}px Caveat, cursive`; x.fillText(S.title, W / 2, H * .9, W * .9);
-    x.font = `600 ${Math.round(W * .028)}px Inter, sans-serif`; x.globalAlpha = .85; x.fillText((S.subtitle || '').toUpperCase(), W / 2, H * .955, W * .9); x.globalAlpha = 1;
+    x.font = `600 ${Math.round(W * .028)}px Inter, sans-serif`; x.globalAlpha = .85; x.fillText((subWithName() || '').toUpperCase(), W / 2, H * .955, W * .9); x.globalAlpha = 1;
     return c;
   }
   async function encodeLoop(frames, W, H, fps, loops) {
@@ -919,7 +950,8 @@ function initBooth() {
   }
   function fileName(kind, ext) {
     const d = new Date(), p = n => String(n).padStart(2, '0');
-    return `${kind === 'boomerang' ? 'boomerang' : kind === 'ucapan' ? 'ucapan' : 'photobooth'}_${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}-${p(d.getMinutes())}-${p(d.getSeconds())}${kind === 'foto' ? '_' + tpl().id : ''}.${ext || 'jpg'}`;
+    const slug = guest ? '_' + guest.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) : '';
+    return `${kind === 'boomerang' ? 'boomerang' : kind === 'ucapan' ? 'ucapan' : 'photobooth'}${slug}_${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}-${p(d.getMinutes())}-${p(d.getSeconds())}${kind === 'foto' ? '_' + tpl().id : ''}.${ext || 'jpg'}`;
   }
   async function finishRecord(rec) {
     await idbPut(rec);
@@ -953,8 +985,8 @@ function initBooth() {
       }
       info('');
       confetti();
-      const canvas = await PB.compose(t, frames, S);
-      await finishRecord({ id: newId(), kind: 'foto', mime: 'image/jpeg', name: fileName('foto', 'jpg'), data: canvas.toDataURL('image/jpeg', .92), thumb: thumbOf(canvas), status: 'pending', url: '', created: Date.now() });
+      const canvas = await PB.compose(t, frames, withName());
+      await finishRecord({ id: newId(), guest, kind: 'foto', mime: 'image/jpeg', name: fileName('foto', 'jpg'), data: canvas.toDataURL('image/jpeg', .92), thumb: thumbOf(canvas), status: 'pending', url: '', created: Date.now() });
     } catch (e) { toast('Gagal mengambil foto: ' + (e.message || e)); }
     finally { info(''); busy = false; document.body.classList.remove('shooting'); broadcastState(); }
   }
@@ -976,7 +1008,7 @@ function initBooth() {
       const blob = await encodeLoop(frames, W, H, 24, 3);
       if (!blob.size) throw new Error('rekaman kosong');
       info(''); confetti();
-      await finishRecord({ id: newId(), kind: 'boomerang', mime: blob.type, name: fileName('boomerang', extOf(blob.type)), data: await blobToData(blob), thumb: thumbOf(frames[0]), status: 'pending', url: '', created: Date.now() });
+      await finishRecord({ id: newId(), guest, kind: 'boomerang', mime: blob.type, name: fileName('boomerang', extOf(blob.type)), data: await blobToData(blob), thumb: thumbOf(frames[0]), status: 'pending', url: '', created: Date.now() });
     } catch (e) { toast('Gagal membuat boomerang: ' + (e.message || e)); }
     finally { info(''); busy = false; document.body.classList.remove('shooting'); broadcastState(); }
   }
@@ -999,7 +1031,7 @@ function initBooth() {
         const g = x.createLinearGradient(0, H * .74, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.65)'); x.fillStyle = g; x.fillRect(0, H * .74, W, H * .26);
         x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillStyle = '#f2b45a'; x.fillRect(W * .05, H * .855, W * .006, H * .09);
         x.fillStyle = '#fff'; x.font = `700 ${Math.round(H * .065)}px Caveat, cursive`; x.fillText('Ucapan untuk ' + S.title, W * .07, H * .875, W * .88);
-        x.font = `600 ${Math.round(H * .026)}px Inter, sans-serif`; x.globalAlpha = .85; x.fillText((S.subtitle || '').toUpperCase(), W * .07, H * .93, W * .88); x.globalAlpha = 1;
+        x.font = `600 ${Math.round(H * .026)}px Inter, sans-serif`; x.globalAlpha = .85; x.fillText((subWithName() || '').toUpperCase(), W * .07, H * .93, W * .88); x.globalAlpha = 1;
       };
       let thumb = null;
       const draw = () => { if (!running) return; x.save(); if (mir) { x.translate(W, 0); x.scale(-1, 1); } x.drawImage(video, 0, 0, W, H); x.restore(); lower(); requestAnimationFrame(draw); };
@@ -1026,7 +1058,7 @@ function initBooth() {
       const blob = new Blob(chunks, { type: (mr.mimeType || mime || 'video/webm').split(';')[0] });
       if (!blob.size) throw new Error('rekaman kosong');
       document.body.classList.remove('recording'); confetti();
-      await finishRecord({ id: newId(), kind: 'ucapan', mime: blob.type, name: fileName('ucapan', extOf(blob.type)), data: await blobToData(blob), thumb: thumb || thumbOf(c), status: 'pending', url: '', created: Date.now() });
+      await finishRecord({ id: newId(), guest, kind: 'ucapan', mime: blob.type, name: fileName('ucapan', extOf(blob.type)), data: await blobToData(blob), thumb: thumb || thumbOf(c), status: 'pending', url: '', created: Date.now() });
     } catch (e) { toast('Gagal merekam ucapan: ' + (e.message || e)); }
     finally {
       clearInterval(timer); running = false; recState = null; mic?.getTracks().forEach(t => t.stop());
@@ -1142,7 +1174,7 @@ function initBooth() {
     if (!current?.url) return;
     const num = waNumber($('#waNum').value);
     if (!num) { toast('Nomor WhatsApp belum benar. Contoh: 0812 3456 7890'); $('#waNum').focus(); return; }
-    const msg = `Halo! 👋 Ini ${kindName(current)} kamu dari Photobooth "${S.title}" 📸\n\n${current.url}\n\nBuka link-nya untuk melihat & menyimpan. Terima kasih sudah datang! 💛`;
+    const msg = `Halo${current.guest ? ' ' + current.guest : ''}! 👋 Ini ${kindName(current)} kamu dari Photobooth "${S.title}" 📸\n\n${current.url}\n\nBuka link-nya untuk melihat & menyimpan. Terima kasih sudah datang! 💛`;
     window.open('https://wa.me/' + num + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
     $('#waNum').value = ''; toast('WhatsApp terbuka — tekan Kirim di WhatsApp');
   }
@@ -1176,6 +1208,7 @@ function initBooth() {
   function closeResult() { clearInterval(autoTimer); $('#autoT').textContent = ''; current = null; const d = $('#resultDlg'); if (d.open) d.close(); }
   $('#resultDlg').addEventListener('close', () => { clearInterval(autoTimer); current = null; const rv = $('#resultVid'); rv.pause(); rv.removeAttribute('src'); rv.load(); });
   $('#againBtn').onclick = closeResult;
+  $('#resultDlg').addEventListener('close', () => { if (S.clearName && guest) setGuest(''); });
   $('#dlBtn').onclick = () => current && saveOrShare(current);
   async function saveOrShare(rec) {
     try {
@@ -1248,7 +1281,7 @@ function initBooth() {
     });
   }
   function sendState(conn) {
-    try { conn.send({ t: 'state', busy, recording: !!recState, mode: S.mode, modes: Object.entries(MODES).map(([id, v]) => ({ id, name: v.label })), sticker: S.sticker, stickers: Object.entries(STK).map(([id, name]) => ({ id, name })), tpl: S.template, filter: S.filter, effect: S.effect, title: S.title, templates: PB.templates.map(t => ({ id: t.id, name: t.name, shots: t.shots })), filters: Object.entries(FILTERS).map(([id, v]) => ({ id, name: v.label })), effects: Object.entries(EFFECTS).map(([id, v]) => ({ id, name: v.label })) }); } catch (e) {}
+    try { conn.send({ t: 'state', busy, guest, recording: !!recState, mode: S.mode, modes: Object.entries(MODES).map(([id, v]) => ({ id, name: v.label })), sticker: S.sticker, stickers: Object.entries(STK).map(([id, name]) => ({ id, name })), tpl: S.template, filter: S.filter, effect: S.effect, title: S.title, templates: PB.templates.map(t => ({ id: t.id, name: t.name, shots: t.shots })), filters: Object.entries(FILTERS).map(([id, v]) => ({ id, name: v.label })), effects: Object.entries(EFFECTS).map(([id, v]) => ({ id, name: v.label })) }); } catch (e) {}
   }
   function broadcast(msg) { conns.forEach(c => { try { c.open && c.send(msg); } catch (e) {} }); }
   function broadcastState() { conns.forEach(sendState); }
@@ -1257,6 +1290,7 @@ function initBooth() {
     if (d.t === 'hello') return sendState(conn);
     if (d.t === 'tpl') return setTemplate(d.id);
     if (d.t === 'mode') return setMode(d.id);
+    if (d.t === 'name') { setGuest(d.v, true); broadcastState(); return; }
     if (d.t === 'look') return setLook(['effect', 'sticker'].includes(d.key) ? d.key : 'filter', d.id);
     if (d.t === 'shoot') {
       const other = document.querySelector('dialog[open]:not(#resultDlg)');
@@ -1408,6 +1442,7 @@ function initRemote() {
     if (!d) return;
     if (d.t === 'state') {
       state = d; $('#rShoot').disabled = d.busy && !d.recording;
+      if (document.activeElement !== $('#rName')) $('#rName').value = d.guest || '';
       $('#rShoot').title = d.recording ? 'Selesai merekam' : 'Ambil';
       chosen = d.tpl;
       const box = $('#rTpl'); box.innerHTML = '';
@@ -1428,6 +1463,7 @@ function initRemote() {
       const c = $('#rCount'); c.textContent = d.n || ''; c.style.display = d.n ? 'grid' : 'none';
       if (d.n) navigator.vibrate?.(40);
     } else if (d.t === 'info') { msg(d.text); }
+    else if (d.t === 'name') { if (document.activeElement !== $('#rName')) $('#rName').value = d.v || ''; }
     else if (d.t === 'deleted') { if (latest && d.ids.includes(latest.id)) { latest = null; $('#rThumb').style.display = 'none'; $('#rLinks').innerHTML = ''; msg('Foto terakhir dihapus oleh panitia.'); } }
     else if (d.t === 'photo') {
       latest = d; msg(''); const im = $('#rThumb'); im.src = d.thumb; im.style.display = 'block';
@@ -1441,7 +1477,10 @@ function initRemote() {
       }
     }
   }
+  let nameT = null;
+  $('#rName').addEventListener('input', e => { clearTimeout(nameT); nameT = setTimeout(() => { if (conn?.open) conn.send({ t: 'name', v: e.target.value }); }, 250); });
   $('#rShoot').onclick = () => {
+    if (conn?.open) conn.send({ t: 'name', v: $('#rName').value });
     if (!conn?.open) return;
     navigator.vibrate?.(30); $('#rShoot').disabled = true;
     conn.send({ t: 'shoot', tpl: chosen });

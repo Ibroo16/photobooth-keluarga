@@ -603,9 +603,9 @@ T.push({
     x.fillStyle = '#1d3557'; [[1380, 40], [1380, 960]].forEach(([cx, cy]) => { x.beginPath(); x.arc(cx, cy, 34, 0, 7); x.fill(); });
     x.save(); x.setLineDash([16, 12]); x.strokeStyle = '#b8b0a3'; x.lineWidth = 4; x.beginPath(); x.moveTo(1380, 160); x.lineTo(1380, 930); x.stroke(); x.restore();
     const L = (label, value, X, Y, max) => { text(x, label, { font: SANS, weight: 600, size: 20, color: '#8d8578', x: X, y: Y, align: 'left', spacing: 4 }); text(x, value, { font: DISPLAY, size: 54, color: '#1d3557', x: X, y: Y + 50, align: 'left', max: max || 400, spacing: 1 }); };
-    L('PENUMPANG', S.title, 1430, 215, 400);
-    L('TUJUAN', 'Kebahagiaan', 1430, 345);
-    L('TANGGAL', S.subtitle, 1430, 475, 400);
+    L('PENUMPANG', S.guest || S.title, 1430, 215, 400);
+    L('TUJUAN', S.guest ? S.title : 'Kebahagiaan', 1430, 345, 400);
+    L('TANGGAL', (S.guest ? S.baseSubtitle : S.subtitle), 1430, 475, 400);
     L('GERBANG', 'A1', 1430, 605, 150); L('KURSI', 'Keluarga', 1610, 605, 220);
     const r = rng(77); let bx = 1430; x.fillStyle = '#1d3557';
     while (bx < 1820) { const w = 2 + Math.floor(r() * 6); x.fillRect(bx, 760, w, 140); bx += w + 3 + Math.floor(r() * 5); }
@@ -760,7 +760,7 @@ T.push({
     x.save(); x.translate(1600, 180); x.strokeStyle = '#f2c14e'; x.lineWidth = 4; x.beginPath(); x.arc(0, 0, 52, 0, 7); x.stroke(); x.fillStyle = '#f2c14e'; star(x, 0, 0, 5, 30, 12); x.fill(); x.restore();
     x.strokeStyle = '#16425b'; x.lineWidth = 4; rr(x, 162, 302, 536, 666, 22); x.stroke();
     const F = (label, value, y) => { text(x, label, { font: SANS, weight: 700, size: 22, color: '#7a6f5c', x: 760, y, align: 'left', spacing: 4 }); text(x, value, { font: DISPLAY, size: 58, color: '#16425b', x: 760, y: y + 50, align: 'left', max: 880, spacing: 1 }); };
-    F('NAMA', 'Anggota Kesayangan', 330); F('ACARA', S.title, 450); F('TANGGAL', S.subtitle, 570); F('STATUS', 'Bahagia Selamanya', 690);
+    F('NAMA', S.guest || 'Anggota Kesayangan', 330); F('ACARA', S.title, 450); F('TANGGAL', (S.guest ? S.baseSubtitle : S.subtitle), 570); F('STATUS', 'Bahagia Selamanya', 690);
     text(x, 'Nenek', { font: HAND, weight: 700, size: 84, color: '#1d3557', x: 1440, y: 860 });
     x.fillStyle = '#7a6f5c'; x.fillRect(1290, 905, 300, 2);
     text(x, 'TANDA TANGAN KETUA KELUARGA', { font: SANS, weight: 700, size: 16, color: '#7a6f5c', x: 1440, y: 930, spacing: 3 });
@@ -786,9 +786,9 @@ T.push({
     [0, 1, 2].forEach(i => pixelHeart(x, 80 + i * 80, 140, 8, '#ff3ea5'));
     text(x, 'x3', { font: MONO, weight: 700, size: 34, color: '#fff', x: 330, y: 166, align: 'left' });
     text(x, 'LEVEL UP!', { font: MONO, weight: 700, size: 40, color: '#2de2e6', x: W - 80, y: 166, align: 'right' });
-    text(x, 'PLAYER: ' + (S.title || '').toUpperCase(), { font: MONO, weight: 700, size: 66, color: '#ff3ea5', x: W / 2 + 5, y: 1220 + 5, max: 1100 });
-    text(x, 'PLAYER: ' + (S.title || '').toUpperCase(), { font: MONO, weight: 700, size: 66, color: '#ffd60a', x: W / 2, y: 1220, max: 1100 });
-    text(x, (S.subtitle || '').toUpperCase(), { font: MONO, weight: 700, size: 34, color: '#ffffff', x: W / 2, y: 1310, max: 1000 });
+    text(x, 'PLAYER: ' + (S.guest || S.title || '').toUpperCase(), { font: MONO, weight: 700, size: 66, color: '#ff3ea5', x: W / 2 + 5, y: 1220 + 5, max: 1100 });
+    text(x, 'PLAYER: ' + (S.guest || S.title || '').toUpperCase(), { font: MONO, weight: 700, size: 66, color: '#ffd60a', x: W / 2, y: 1220, max: 1100 });
+    text(x, ((S.guest ? S.title + '  ·  ' + S.baseSubtitle : S.subtitle) || '').toUpperCase(), { font: MONO, weight: 700, size: 34, color: '#ffffff', x: W / 2, y: 1310, max: 1000 });
     text(x, '▶ PRESS START TO HUG', { font: MONO, weight: 700, size: 34, color: '#2de2e6', x: W / 2, y: 1400 });
   }
 });
@@ -1133,7 +1133,7 @@ T.push({
   fg(x, W, H, S) {
     const sh = x.createLinearGradient(140, 210, 960, 800); sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(.45, 'rgba(255,120,220,.16)'); sh.addColorStop(.55, 'rgba(120,220,255,.2)'); sh.addColorStop(.65, 'rgba(255,255,255,0)');
     x.fillStyle = sh; x.fillRect(140, 210, 820, 590);
-    text(x, S.title, { font: SERIF, weight: 600, size: 52, color: '#2b2118', x: 130, y: 150, align: 'left', max: 500 });
+    text(x, S.guest || S.title, { font: SERIF, weight: 600, size: 52, color: '#2b2118', x: 130, y: 150, align: 'left', max: 500 });
     text(x, 'KASIH 999', { font: DISPLAY, size: 50, color: '#d62839', x: 900, y: 152, align: 'right', spacing: 1 });
     x.fillStyle = '#d62839'; heartPath(x, 945, 150, 46); x.fill();
     x.fillStyle = 'rgba(160,120,40,.25)'; rr(x, 140, 822, 820, 44, 10); x.fill();
@@ -1151,7 +1151,7 @@ T.push({
     text(x, 'Kelemahan: Rindu ×2', { font: SANS, weight: 700, size: 22, color: '#2b2118', x: 160, y: 1260, align: 'left' });
     text(x, 'Ketahanan: Drama −30', { font: SANS, weight: 700, size: 22, color: '#2b2118', x: 940, y: 1260, align: 'right' });
     x.strokeStyle = '#b08a3a'; x.lineWidth = 2; rr(x, 150, 1295, 800, 90, 10); x.stroke();
-    wrap(x, (S.subtitle || '') + ' · Kartu edisi terbatas, hanya ada satu di dunia.', W / 2, 1312, 760, 28, `600 21px ${SANS}`, '#5a4520', 'center');
+    wrap(x, (S.guest ? S.title + ' · ' + S.baseSubtitle : (S.subtitle || '')) + ' · Kartu edisi terbatas, hanya ada satu di dunia.', W / 2, 1312, 760, 28, `600 21px ${SANS}`, '#5a4520', 'center');
     text(x, '001/001 ★', { font: SANS, weight: 700, size: 20, color: '#5a4520', x: 960, y: 1415, align: 'right' });
   }
 });
@@ -1176,10 +1176,10 @@ T.push({
     text(x, 'DICARI', { font: SERIF, weight: 600, size: 190, color: ink, x: W / 2, y: 200, spacing: 10 });
     text(x, 'HIDUP ATAU KANGEN', { font: SANS, weight: 700, size: 34, color: ink, x: W / 2, y: 310, spacing: 12 });
     text(x, 'PENCURI HATI', { font: DISPLAY, size: 64, color: '#8b1e1e', x: W / 2, y: 1130, spacing: 8 });
-    text(x, S.title, { font: SERIF, weight: 600, size: 76, color: ink, x: W / 2, y: 1215, max: 960 });
+    text(x, S.guest || S.title, { font: SERIF, weight: 600, size: 76, color: ink, x: W / 2, y: 1215, max: 960 });
     text(x, 'HADIAH', { font: SANS, weight: 700, size: 32, color: ink, x: W / 2, y: 1310, spacing: 14 });
     text(x, 'PELUKAN GRATIS SEUMUR HIDUP', { font: DISPLAY, size: 78, color: ink, x: W / 2, y: 1385, max: 960, spacing: 3 });
-    text(x, 'Terakhir terlihat: ' + (S.subtitle || ''), { font: SERIF, weight: 600, size: 32, color: ink, x: W / 2, y: 1470, max: 900 });
+    text(x, 'Terakhir terlihat: ' + (S.guest ? S.title + ', ' + S.baseSubtitle : (S.subtitle || '')), { font: SERIF, weight: 600, size: 32, color: ink, x: W / 2, y: 1470, max: 900 });
     [[110, 100], [1090, 100], [110, 1550], [1090, 1550]].forEach(([cx, cy]) => { x.fillStyle = '#6b6b6b'; x.beginPath(); x.arc(cx, cy, 12, 0, 7); x.fill(); x.fillStyle = '#bdbdbd'; x.beginPath(); x.arc(cx - 3, cy - 3, 4, 0, 7); x.fill(); });
   }
 });
@@ -1196,7 +1196,7 @@ T.push({
       text(x, S.title, { font: SANS, weight: 700, size: 30, color: '#fff', x: W / 2, y: 51, max: 900 });
       text(x, '4 peserta', { font: SANS, weight: 600, size: 24, color: '#a1a1aa', x: W - 50, y: 51, align: 'right' });
       x.strokeStyle = '#22c55e'; x.lineWidth = 6; rr(x, 37, 97, 756, 436, 24); x.stroke();
-      ['Nenek', 'Tante', 'Kakak', 'Anda'].forEach((n, i) => {
+      ['Nenek', 'Tante', 'Kakak', S.guest || 'Anda'].forEach((n, i) => {
         const s = slots[i]; x.save(); x.font = `600 24px ${SANS}`; const tw = x.measureText(n).width; x.restore();
         x.fillStyle = 'rgba(0,0,0,.55)'; rr(x, s.x + 16, s.y + s.h - 56, tw + (i === 1 ? 70 : 36), 40, 12); x.fill();
         text(x, n, { font: SANS, weight: 600, size: 24, color: '#fff', x: s.x + 34, y: s.y + s.h - 36, align: 'left' });
