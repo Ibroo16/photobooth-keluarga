@@ -1,5 +1,5 @@
 /* Photobooth Keluarga — service worker: aplikasi tetap terbuka walau internet lemah */
-const VERSION = 'pbk-v8';
+const VERSION = 'pbk-v9';
 const SHELL = ['./', './index.html', './templates.js', './looks.js', './stickers.js', './fonts.css', './manifest.webmanifest',
   './qrcode.js', './peerjs.min.js',
   './fraunces-latin-600-normal.woff2', './inter-latin-400-normal.woff2', './inter-latin-600-normal.woff2',
