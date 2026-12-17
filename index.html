@@ -14,6 +14,7 @@
 <title>Photobooth Keluarga</title>
 <link rel="stylesheet" href="fonts.css">
 <script src="qrcode.js"></script>
+<script src="album.js" defer></script>
 <script src="peerjs.min.js"></script>
 <script src="templates.js"></script>
 <script src="looks.js"></script>
@@ -172,7 +173,7 @@
   @media (max-width:820px){#installBtn span{display:none}#installBtn{width:42px;padding:0}.plat{grid-template-columns:1fr}}
   #confirmDlg p{color:var(--muted);line-height:1.55;margin:0}
   .empty{color:var(--muted);text-align:center;padding:30px}
-  .phones{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;width:min(1180px,90vw)}
+  .phones{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;width:min(960px,90vw)}
   .pcard{border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px;background:#191513}
   .pcard h3{margin:0;font-family:Fraunces,Georgia,serif;font-weight:600;font-size:18px}
   .pcard p{margin:0;color:var(--muted);font-size:13px;line-height:1.5}
@@ -489,6 +490,7 @@
     <button class="btn danger solid" id="delSelBtn" style="display:none">Hapus terpilih</button>
     <button class="btn" id="retryAllBtn">Unggah ulang yang tertunda</button>
     <button class="btn" id="dlAllBtn">Unduh semua</button>
+    <button class="btn" id="albumBtn">📘 Album PDF</button>
   </div>
 </dialog>
 
@@ -515,12 +517,6 @@
         <div class="qr" id="qrGallery"></div>
         <p id="galleryNote"></p>
         <div class="row"><a class="btn" id="openGalleryBtn" target="_blank" rel="noopener">Buka galeri</a></div>
-      </div>
-      <div class="pcard">
-        <h3>Photobooth di HP</h3>
-        <p>Jadikan HP lain sebagai photobooth kedua. Pengaturan Drive & judul ikut tersalin otomatis.</p>
-        <div class="qr" id="qrSetup"></div>
-        <div class="warnbox">Kode ini berisi kata kunci Drive Anda. Tunjukkan hanya ke HP panitia, jangan ke tamu.</div>
       </div>
     </div>
     <p class="note" id="phoneNote" style="margin-top:14px"></p>
@@ -606,6 +602,7 @@
         <div class="group gsort" id="gSort"><button class="chip" data-s="new" aria-pressed="true">Terbaru</button><button class="chip" data-s="top" aria-pressed="false">Terfavorit ❤</button></div>
         <button class="btn" id="slideBtn">Mode slideshow</button>
         <button class="btn primary" id="awardBtn">🏆 Umumkan Foto Terbaik</button>
+        <button class="btn" id="gAlbumBtn">📘 Album PDF</button>
       </div>
     </div>
     <div class="leader" id="gLeader"></div>
@@ -703,15 +700,8 @@ function initBooth() {
   if (!S.scriptUrl) S.scriptUrl = DEFAULT_SCRIPT_URL;
   const saveS = () => { try { localStorage.setItem('pb-settings', JSON.stringify(S)); } catch (e) {} };
 
-  // Pengaturan dari QR "Photobooth di HP"
-  if (params.get('setup')) {
-    try {
-      const cfg = JSON.parse(b64d(params.get('setup')));
-      ['scriptUrl', 'secret', 'title', 'subtitle', 'share', 'template'].forEach(k => { if (k in cfg) S[k] = cfg[k]; });
-      saveS(); toast('Pengaturan dari photobooth utama sudah dipakai ✓');
-    } catch (e) { toast('Kode pengaturan tidak valid'); }
-    history.replaceState(null, '', location.pathname);
-  }
+  // (QR "Photobooth di HP" dihapus: kata kunci tidak lagi dibagikan lewat QR)
+  if (params.get('setup')) history.replaceState(null, '', location.pathname);
   if (!S.room) { S.room = Array.from(crypto.getRandomValues(new Uint8Array(6)), b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join(''); saveS(); }
 
   const FILTERS = LOOKS.FILTERS, EFFECTS = LOOKS.EFFECTS;
@@ -1279,7 +1269,7 @@ function initBooth() {
     $('#selBtn').textContent = selMode ? 'Batal pilih' : 'Pilih foto';
     const b = $('#delSelBtn'); b.style.display = selMode ? '' : 'none'; b.disabled = !selected.size;
     b.textContent = selected.size ? `Hapus ${selected.size} foto` : 'Pilih foto dulu';
-    ['#retryAllBtn', '#dlAllBtn'].forEach(s => $(s).style.display = selMode ? 'none' : '');
+    ['#retryAllBtn', '#dlAllBtn', '#albumBtn'].forEach(s => $(s).style.display = selMode ? 'none' : '');
   }
   async function openGallery() {
     const all = (await idbAll()).sort((a, b) => b.created - a.created), g = $('#galleryGrid'); g.innerHTML = '';
@@ -1309,6 +1299,10 @@ function initBooth() {
   };
   $('#galleryBtn').onclick = openGallery;
   $('#retryAllBtn').onclick = async () => { if (!S.scriptUrl) return toast('Isi dulu URL Apps Script di Pengaturan'); toast('Mengunggah foto yang tertunda…'); await processQueue(); openGallery(); };
+  $('#albumBtn').onclick = () => PBAlbum.open({
+    title: S.title, subtitle: S.subtitle, hasLikes: false,
+    getItems: async () => (await idbAll()).filter(r => r.kind === 'foto' || /^image\//.test(r.mime || '')).sort((a, b) => a.created - b.created).map(r => ({ src: r.data, time: r.created }))
+  });
   $('#dlAllBtn').onclick = async () => { for (const r of (await idbAll()).sort((a, b) => a.created - b.created)) { download(r); await sleep(350); } };
 
   /* ---- remote HP (PeerJS / WebRTC) ---- */
@@ -1366,7 +1360,7 @@ function initBooth() {
     qrInto($('#qrFolder'), FOLDER_URL); $('#openFolderBtn').href = FOLDER_URL;
     if (!base) {
       $('#phoneNote').textContent = 'Fitur HP butuh versi online aplikasi ini. Buka alamat web photobooth (bukan file lokal) di perangkat ini.';
-      ['#qrRemote', '#qrGallery', '#qrSetup'].forEach(s => $(s).style.display = 'none');
+      ['#qrRemote', '#qrGallery'].forEach(s => $(s).style.display = 'none');
     } else {
       $('#phoneNote').textContent = 'Semua perangkat perlu internet. Remote memakai koneksi langsung antar-perangkat (WebRTC).';
       const r = `${base}?mode=remote&room=${S.room}`; qrInto($('#qrRemote'), r); $('#remoteLink').textContent = r;
@@ -1378,8 +1372,6 @@ function initBooth() {
         $('#qrGallery').style.display = 'none'; $('#openGalleryBtn').style.display = 'none';
         $('#galleryNote').textContent = 'Hubungkan Google Drive dan aktifkan "Buat link berbagi" di Pengaturan dulu.';
       }
-      const cfg = { title: S.title, subtitle: S.subtitle, template: S.template, share: S.share, scriptUrl: S.scriptUrl, secret: S.secret };
-      qrInto($('#qrSetup'), `${base}?setup=${b64e(JSON.stringify(cfg))}`);
     }
     updatePhoneUI(); $('#phoneDlg').showModal();
   }
@@ -1649,6 +1641,19 @@ function initGallery() {
     openLB(0); let k = 0;
     slide = setInterval(() => { k++; openLB(k % Math.min(items.length, 40)); }, 5000);
   };
+
+  /* album PDF: foto diambil penuh lewat script (aman untuk kanvas), 4 sekaligus */
+  $('#gAlbumBtn').onclick = () => PBAlbum.open({
+    title: $('#gTitle').textContent, subtitle: '', hasLikes: true,
+    getItems: async () => {
+      const list = files.filter(f => !isVid(f)).sort((a, b) => a.time - b.time);
+      const cache = new Map(); let next = 0;
+      const fetchOne = f => fetch(api + (api.includes('?') ? '&' : '?') + 'action=img&id=' + encodeURIComponent(f.id)).then(r => r.json())
+        .then(j => j.ok ? `data:${j.mime};base64,${j.data}` : null).catch(() => null);
+      const pump = () => { while (next < list.length && [...cache.values()].filter(p => !p.done).length < 4) { const f = list[next++]; const p = fetchOne(f); p.then(() => p.done = true); cache.set(f.id, p); } };
+      return list.map(f => ({ time: f.time, likes: likes[f.id] || 0, load: async () => { if (!cache.has(f.id)) { pump(); if (!cache.has(f.id)) cache.set(f.id, fetchOne(f)); } const v = await cache.get(f.id); pump(); return v; } }));
+    }
+  });
 
   /* pengumuman foto terbaik */
   let fxRun = false;
