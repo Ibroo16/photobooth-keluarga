@@ -1445,8 +1445,94 @@ T.push({
   }
 });
 
+/* ================= Template HP Pro Max ================= */
+function phoneBody(x, cx, cy, w, h, rot, metal) {
+  x.save(); x.translate(cx, cy); x.rotate(rad(rot));
+  const R = w * .19;
+  x.save(); x.shadowColor = 'rgba(0,0,0,.45)'; x.shadowBlur = w * .12; x.shadowOffsetY = w * .06; x.fillStyle = '#111'; rr(x, -w / 2, -h / 2, w, h, R); x.fill(); x.restore();
+  const g = x.createLinearGradient(-w / 2, -h / 2, w / 2, h / 2); metal.forEach((c, i) => g.addColorStop(i / (metal.length - 1), c));
+  x.fillStyle = g; rr(x, -w / 2, -h / 2, w, h, R); x.fill();
+  x.strokeStyle = 'rgba(255,255,255,.55)'; x.lineWidth = w * .004; rr(x, -w / 2 + w * .006, -h / 2 + w * .006, w - w * .012, h - w * .012, R * .97); x.stroke();
+  x.fillStyle = metal[2]; const bw = w * .012;
+  [[-.34, .05], [-.25, .09], [-.13, .09]].forEach(([p, l]) => rr(x, -w / 2 - bw, h * p, bw * 1.6, h * l, bw), x.fill());
+  [[-.2, .12], [.12, .06]].forEach(([p, l]) => rr(x, w / 2 - bw * .6, h * p, bw * 1.6, h * l, bw), x.fill());
+  x.fillStyle = '#050505'; rr(x, -w / 2 + w * .018, -h / 2 + w * .018, w - w * .036, h - w * .036, R * .9); x.fill();
+  x.restore();
+}
+function phoneUI(x, cx, cy, sw, sh, rot, S, light) {
+  x.save(); x.translate(cx, cy); x.rotate(rad(rot));
+  const L = -sw / 2, T = -sh / 2, u = sw / 100, d = new Date(), hh = String(d.getHours()).padStart(2, '0'), mm = String(d.getMinutes()).padStart(2, '0');
+  rr(x, L, T, sw, sh, sw * .165); x.clip();
+  let g = x.createLinearGradient(0, T, 0, T + sh * .38); g.addColorStop(0, 'rgba(0,0,0,.45)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(L, T, sw, sh * .38);
+  g = x.createLinearGradient(0, T + sh * .72, 0, T + sh); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.5)'); x.fillStyle = g; x.fillRect(L, T + sh * .72, sw, sh * .28);
+  x.fillStyle = '#000'; rr(x, -u * 13, T + u * 3.4, u * 26, u * 7.4, u * 3.7); x.fill();
+  x.fillStyle = '#1b1b22'; x.beginPath(); x.arc(u * 8.5, T + u * 7.1, u * 1.9, 0, 7); x.fill();
+  text(x, `${hh}:${mm}`, { font: SANS, weight: 700, size: u * 4.4, color: '#fff', x: L + u * 11, y: T + u * 7.3, align: 'left' });
+  x.fillStyle = '#fff'; [0, 1, 2, 3].forEach(i => x.fillRect(sw / 2 - u * 21 + i * u * 2.2, T + u * 8.6 - u * (1 + i * .8), u * 1.4, u * (1 + i * .8)));
+  rr(x, sw / 2 - u * 10.5, T + u * 5.7, u * 6.6, u * 3.2, u * .9); x.fill();
+  const BL = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'], HR = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+  text(x, `${HR[d.getDay()]}, ${d.getDate()} ${BL[d.getMonth()]}`, { font: SANS, weight: 600, size: u * 5, color: 'rgba(255,255,255,.92)', x: 0, y: T + sh * .115, shadow: 'rgba(0,0,0,.35)' });
+  text(x, `${hh}:${mm}`, { font: SANS, weight: 700, size: u * 25, color: 'rgba(255,255,255,.95)', x: 0, y: T + sh * .2, shadow: 'rgba(0,0,0,.3)', blur: u * 4 });
+  x.save(); x.fillStyle = 'rgba(250,250,255,.78)'; rr(x, L + u * 5, T + sh * .74, sw - u * 10, u * 17, u * 6); x.fill(); x.restore();
+  const ig = x.createLinearGradient(L + u * 8, 0, L + u * 18, 0); ig.addColorStop(0, '#f2b45a'); ig.addColorStop(1, '#ff6b8b'); x.fillStyle = ig; rr(x, L + u * 8, T + sh * .74 + u * 3.5, u * 10, u * 10, u * 2.6); x.fill();
+  text(x, (S.title || 'K').charAt(0).toUpperCase(), { font: SERIF, weight: 600, size: u * 6, color: '#fff', x: L + u * 13, y: T + sh * .74 + u * 8.7 });
+  text(x, S.title, { font: SANS, weight: 700, size: u * 3.9, color: '#111', x: L + u * 21, y: T + sh * .74 + u * 6, align: 'left', max: sw - u * 42 });
+  text(x, 'sekarang', { font: SANS, size: u * 3.2, color: '#666', x: sw / 2 - u * 8, y: T + sh * .74 + u * 6, align: 'right' });
+  text(x, 'Nenek: Fotonya keren banget!', { font: SANS, size: u * 3.8, color: '#222', x: L + u * 21, y: T + sh * .74 + u * 11.5, align: 'left', max: sw - u * 30 });
+  [[-1], [1]].forEach(([s]) => { x.fillStyle = 'rgba(40,40,46,.55)'; x.beginPath(); x.arc(s * (sw / 2 - u * 14), T + sh - u * 15, u * 7, 0, 7); x.fill(); });
+  x.strokeStyle = '#fff'; x.lineWidth = u * .7; rr(x, -(sw / 2 - u * 14) - u * 1.8, T + sh - u * 18.5, u * 3.6, u * 6.5, u * 1); x.stroke();
+  rr(x, (sw / 2 - u * 14) - u * 3.5, T + sh - u * 17.5, u * 7, u * 5, u * 1.2); x.stroke(); x.beginPath(); x.arc(sw / 2 - u * 14, T + sh - u * 15, u * 1.4, 0, 7); x.stroke();
+  x.fillStyle = '#fff'; rr(x, -u * 17, T + sh - u * 3.4, u * 34, u * 1.2, u * .6); x.fill();
+  x.save(); rr(x, L, T, sw, sh, u * 13); x.clip();
+  const gl = x.createLinearGradient(L, T, L + sw, T + sh * .6); gl.addColorStop(0, 'rgba(255,255,255,0)'); gl.addColorStop(.42, 'rgba(255,255,255,0)'); gl.addColorStop(.5, 'rgba(255,255,255,.16)'); gl.addColorStop(.6, 'rgba(255,255,255,0)');
+  x.fillStyle = gl; x.fillRect(L, T, sw, sh); x.restore();
+  x.restore();
+}
+const TITAN = ['#d9d9de', '#f6f6f8', '#9a9aa2', '#e8e8ec', '#b8b8c0'];
+const DEEPBLUE = ['#2a3550', '#5b6b8f', '#1c2438', '#46557a', '#2a3550'];
+const ORANGE = ['#c8551e', '#f39a5b', '#9e3d12', '#e8783a', '#c8551e'];
+
+/* HP Pro Max */
+(function () {
+  const cx = 700, cy = 900, w = 760, h = 1640, sw = w - 52, sh = h - 52;
+  T.push({
+    id: 'promax', name: 'HP Pro Max', shots: 1, w: 1400, h: 2000,
+    slots: [{ x: cx - sw / 2, y: cy - sh / 2, w: sw, h: sh, r: 122 }],
+    bg(x, W, H) {
+      const g = x.createRadialGradient(W / 2, 800, 100, W / 2, 900, 1300); g.addColorStop(0, '#fbe3c8'); g.addColorStop(.55, '#e7b9a2'); g.addColorStop(1, '#6b4a6e'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+      const gl = x.createRadialGradient(cx, cy, 300, cx, cy, 900); gl.addColorStop(0, 'rgba(255,255,255,.55)'); gl.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gl; x.fillRect(0, 0, W, H);
+      phoneBody(x, cx, cy, w, h, 0, TITAN);
+    },
+    fg(x, W, H, S) {
+      phoneUI(x, cx, cy, sw, sh, 0, S);
+      text(x, S.title, { font: SERIF, weight: 600, size: 76, color: '#fff', x: W / 2, y: 1830, max: 1240, shadow: 'rgba(60,30,60,.45)', blur: 18 });
+      text(x, S.subtitle, { font: SANS, weight: 700, size: 28, color: '#fff3ea', x: W / 2, y: 1915, max: 1100, spacing: 10, upper: true });
+    }
+  });
+})();
+
+/* HP Pro Max Duo (2 foto) */
+(function () {
+  const P = [{ cx: 560, cy: 700, rot: -7, m: DEEPBLUE }, { cx: 1240, cy: 720, rot: 7, m: ORANGE }], w = 560, h = 1210, sw = w - 40, sh = h - 40;
+  T.push({
+    id: 'promaxduo', name: 'HP Pro Max Duo', shots: 2, w: 1800, h: 1550,
+    slots: P.map(p => ({ x: p.cx - sw / 2, y: p.cy - sh / 2, w: sw, h: sh, r: 84, rot: p.rot })),
+    bg(x, W, H) {
+      const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#0f172a'); g.addColorStop(.5, '#312e81'); g.addColorStop(1, '#7c2d12'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+      [[560, 700, 'rgba(99,102,241,.45)'], [1240, 720, 'rgba(249,115,22,.4)']].forEach(([a, b, c]) => { const r = x.createRadialGradient(a, b, 0, a, b, 700); r.addColorStop(0, c); r.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = r; x.fillRect(0, 0, W, H); });
+      x.fillStyle = 'rgba(255,255,255,.06)'; x.beginPath(); x.ellipse(W / 2, 1380, 760, 60, 0, 0, 7); x.fill();
+      P.forEach(p => phoneBody(x, p.cx, p.cy, w, h, p.rot, p.m));
+    },
+    fg(x, W, H, S) {
+      P.forEach(p => phoneUI(x, p.cx, p.cy, sw, sh, p.rot, S));
+      text(x, S.title, { font: SANS, weight: 700, size: 78, color: '#fff', x: W / 2, y: 1420, max: 1600, spacing: 1 });
+      text(x, S.subtitle, { font: SANS, weight: 600, size: 28, color: 'rgba(255,255,255,.75)', x: W / 2, y: 1500, max: 1400, spacing: 10, upper: true });
+    }
+  });
+})();
+
 /* urutan tampil */
-const ORDER = ['klasik', 'minimal', 'polaroid', 'kertas', 'kaca', 'bento', 'y2k', 'scrapbook', 'jemuran', 'diary', 'film', 'pastel', 'neon', 'vapor', 'retro', 'kaset', 'arcade', 'komik', 'komikstrip', 'memphis', 'grafiti', 'emas', 'oval', 'museum', 'karpet', 'kawung', 'tropis', 'boho', 'bunga', 'pantai', 'konfeti', 'galaksi', 'billboard', 'majalah', 'film2', 'adegan', 'album', 'koran', 'kalender', 'kartupos', 'peta', 'kartu', 'koleksi', 'buronan', 'struk', 'ponsel', 'vcall', 'sosmed', 'tiket', 'skor', 'tvjadul', 'tiga'];
+const ORDER = ['klasik', 'minimal', 'polaroid', 'kertas', 'kaca', 'bento', 'y2k', 'scrapbook', 'jemuran', 'diary', 'film', 'pastel', 'neon', 'vapor', 'retro', 'kaset', 'arcade', 'komik', 'komikstrip', 'memphis', 'grafiti', 'emas', 'oval', 'museum', 'karpet', 'kawung', 'tropis', 'boho', 'bunga', 'pantai', 'konfeti', 'galaksi', 'billboard', 'majalah', 'film2', 'adegan', 'album', 'koran', 'kalender', 'kartupos', 'peta', 'kartu', 'koleksi', 'buronan', 'struk', 'promax', 'promaxduo', 'ponsel', 'vcall', 'sosmed', 'tiket', 'skor', 'tvjadul', 'tiga'];
 const ord = id => { const i = ORDER.indexOf(id); return i < 0 ? 999 : i; };
 T.sort((a, b) => ord(a.id) - ord(b.id));
 
