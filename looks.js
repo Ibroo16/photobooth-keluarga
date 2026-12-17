@@ -26,7 +26,17 @@ const EFFECTS = {
   bokeh:    { label: 'Bokeh' },
   kilau:    { label: 'Kilau' },
   grain:    { label: 'Grain Film' },
-  dreamy:   { label: 'Dreamy Glow' }
+  dreamy:   { label: 'Dreamy Glow' },
+  rgb:      { label: 'Glitch RGB' },
+  vhs:      { label: 'VHS Retro' },
+  hati:     { label: 'Hujan Hati' },
+  konfeti:  { label: 'Konfeti' },
+  pelangi:  { label: 'Pelangi Prisma' },
+  flare:    { label: 'Lens Flare' },
+  sinar:    { label: 'Sinar Matahari' },
+  kembar:   { label: 'Kembar' },
+  pixel:    { label: 'Pixel 8-bit' },
+  halftone: { label: 'Halftone Komik' }
 };
 
 function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -104,6 +114,34 @@ function overlay(id, w, h, v) {
       x.fillStyle = gold ? 'rgba(255,236,180,.95)' : 'rgba(255,255,255,.95)';
       [0, Math.PI / 2].forEach(rot => { x.save(); x.translate(cx, cy); x.rotate(rot + .3); x.beginPath(); x.ellipse(0, 0, s * 2.2, s * .12, 0, 0, 7); x.fill(); x.restore(); });
     }
+  } else if (id === 'pelangi') {
+    x.save(); x.translate(w * .15, -h * .1); x.rotate(-.55);
+    const band = m * .55, g = x.createLinearGradient(0, 0, band, 0);
+    ['#ff0040', '#ff8a00', '#ffe600', '#29ff6a', '#00c8ff', '#7a5cff', '#ff4fd8'].forEach((c, i, a) => g.addColorStop(i / (a.length - 1), c));
+    x.globalAlpha = .38; x.fillStyle = g; x.fillRect(0, -h, band, h * 3); x.restore();
+    const g2 = x.createRadialGradient(w * .12, h * .08, 0, w * .12, h * .08, m * .5); g2.addColorStop(0, 'rgba(255,255,255,.55)'); g2.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g2; x.fillRect(0, 0, w, h);
+  } else if (id === 'flare') {
+    const sx = w * .82, sy = h * .16, cx = w / 2, cy = h / 2;
+    let g = x.createRadialGradient(sx, sy, 0, sx, sy, m * .55); g.addColorStop(0, 'rgba(255,250,235,1)'); g.addColorStop(.08, 'rgba(255,220,160,.9)'); g.addColorStop(.35, 'rgba(255,150,60,.25)'); g.addColorStop(1, 'rgba(255,120,40,0)');
+    x.fillStyle = g; x.fillRect(0, 0, w, h);
+    x.strokeStyle = 'rgba(255,230,190,.35)'; x.lineWidth = m * .004;
+    for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6 + .2; x.beginPath(); x.moveTo(sx, sy); x.lineTo(sx + Math.cos(a) * m * .35, sy + Math.sin(a) * m * .35); x.stroke(); }
+    [[.35, .06, 'rgba(120,200,255,.22)'], [.6, .03, 'rgba(255,170,90,.28)'], [.9, .09, 'rgba(140,255,190,.14)'], [1.25, .05, 'rgba(200,140,255,.2)'], [1.5, .12, 'rgba(255,200,120,.12)']].forEach(([t, r, c]) => {
+      const px = sx + (cx - sx) * t, py = sy + (cy - sy) * t; x.fillStyle = c; x.beginPath();
+      for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; x.lineTo(px + Math.cos(a) * m * r, py + Math.sin(a) * m * r); } x.closePath(); x.fill();
+    });
+  } else if (id === 'sinar') {
+    const sx = -w * .05, sy = -h * .08;
+    for (let i = 0; i < 9; i++) {
+      const a0 = .15 + i * .14 + r() * .04, a1 = a0 + .04 + r() * .05, L = Math.hypot(w, h) * 1.2;
+      const g = x.createLinearGradient(sx, sy, sx + Math.cos(a0) * L * .8, sy + Math.sin(a0) * L * .8); g.addColorStop(0, 'rgba(255,236,190,.55)'); g.addColorStop(1, 'rgba(255,236,190,0)');
+      x.fillStyle = g; x.beginPath(); x.moveTo(sx, sy); x.lineTo(sx + Math.cos(a0) * L, sy + Math.sin(a0) * L); x.lineTo(sx + Math.cos(a1) * L, sy + Math.sin(a1) * L); x.closePath(); x.fill();
+    }
+    const g = x.createRadialGradient(0, 0, 0, 0, 0, m * .6); g.addColorStop(0, 'rgba(255,245,215,.8)'); g.addColorStop(1, 'rgba(255,245,215,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+  } else if (id === 'scan') {
+    x.fillStyle = 'rgba(0,0,0,.16)'; const step = Math.max(3, Math.round(h / 240));
+    for (let y = 0; y < h; y += step) x.fillRect(0, y, w, Math.max(1, step >> 1));
   } else if (id === 'grain') {
     const gw = Math.max(1, w >> 1), gh = Math.max(1, h >> 1), t = mk(gw, gh), tx = t.getContext('2d'), im = tx.createImageData(gw, gh), d = im.data;
     for (let i = 0; i < d.length; i += 4) { const v = 128 + (r() - .5) * 150; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; }
@@ -122,11 +160,63 @@ function applyEffect(ctx, w, h, id, frame) {
     tx.drawImage(ctx.canvas, 0, 0, sw, sh);
     ctx.imageSmoothingEnabled = true; ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = .55; ctx.drawImage(t, 0, 0, w, h);
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = .85; ctx.drawImage(overlay('vigsoft', w, h), 0, 0);
+  } else if (id === 'rgb' || id === 'vhs') {
+    const im = ctx.getImageData(0, 0, w, h), d = im.data, src = new Uint8ClampedArray(d), off = Math.max(2, Math.round(w * (id === 'rgb' ? .007 : .0035))) * 4, row = w * 4;
+    for (let y = 0; y < h; y++) { const b0 = y * row; for (let i = 0; i < row; i += 4) { const k = b0 + i; d[k] = src[b0 + Math.min(row - 4, i + off)]; d[k + 2] = src[b0 + Math.max(0, i - off) + 2]; } }
+    if (id === 'rgb') {
+      const r = rng(1 + ((frame || 0) >> 3));
+      for (let n = 0; n < 7; n++) {
+        const y0 = Math.floor(r() * h), hh = Math.max(2, Math.floor(r() * h * .05)), sh = Math.round((r() - .5) * w * .08) * 4;
+        for (let y = y0; y < Math.min(h, y0 + hh); y++) { const b0 = y * row; const line = d.slice(b0, b0 + row); for (let i = 0; i < row; i++) { const j = i - sh; d[b0 + i] = line[j < 0 ? 0 : j >= row ? row - 1 : j]; } }
+      }
+    }
+    ctx.putImageData(im, 0, 0);
+    if (id === 'vhs') {
+      ctx.globalAlpha = .9; ctx.drawImage(overlay('scan', w, h), 0, 0);
+      ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = .3; ctx.drawImage(overlay('grain', w, h, ((frame || 0) >> 2) % 3), 0, 0);
+      ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+      const fs = Math.round(Math.min(w, h) * .05), mo = '"Courier New", ui-monospace, monospace', d0 = new Date();
+      const mon = ['JAN', 'FEB', 'MAR', 'APR', 'MEI', 'JUN', 'JUL', 'AGU', 'SEP', 'OKT', 'NOV', 'DES'][d0.getMonth()];
+      ctx.font = `700 ${fs}px ${mo}`; ctx.textBaseline = 'top'; ctx.fillStyle = '#f4f4f4'; ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = fs * .3;
+      ctx.fillText('PLAY ▶', w * .05, h * .05);
+      ctx.textBaseline = 'bottom'; ctx.fillText(`${mon}. ${String(d0.getDate()).padStart(2, '0')} ${d0.getFullYear()}`, w * .05, h * .95);
+      ctx.textAlign = 'right'; ctx.fillText(`${String(d0.getHours()).padStart(2, '0')}:${String(d0.getMinutes()).padStart(2, '0')}`, w * .95, h * .95);
+    }
+  } else if (id === 'hati' || id === 'konfeti') {
+    const r = rng(id === 'hati' ? 77 : 99), n = id === 'hati' ? 26 : 80, t = (frame || 0), m = Math.min(w, h);
+    const C = id === 'hati' ? ['#ff4d6d', '#ff8fa3', '#ffb3c1', '#ff006e', '#fff0f3'] : ['#f2b45a', '#ff6b8b', '#6bc5ff', '#7bd389', '#c79bff', '#ffffff', '#ffd60a'];
+    for (let i = 0; i < n; i++) {
+      const bx = r() * w, by = r(), sp = .4 + r() * .8, sz = m * (id === 'hati' ? .025 + r() * .035 : .01 + r() * .014), ph = r() * 6.3, col = C[i % C.length];
+      const y = ((by * h * 1.2 + t * sp * m * .006) % (h * 1.2)) - h * .1, xx = bx + Math.sin(t * .05 + ph) * m * .02;
+      ctx.save(); ctx.translate(xx, y); ctx.rotate(Math.sin(t * .04 + ph) * (id === 'hati' ? .35 : 3)); ctx.fillStyle = col; ctx.globalAlpha = .9;
+      if (id === 'hati') { ctx.beginPath(); ctx.moveTo(0, sz * .35); ctx.bezierCurveTo(-sz * .75, -sz * .15, -sz * .45, -sz * .85, 0, -sz * .4); ctx.bezierCurveTo(sz * .45, -sz * .85, sz * .75, -sz * .15, 0, sz * .35); ctx.fill(); }
+      else ctx.fillRect(-sz, -sz * .4, sz * 2, sz * .8);
+      ctx.restore();
+    }
+  } else if (id === 'kembar') {
+    ctx.translate(w, 0); ctx.scale(-1, 1);
+    ctx.drawImage(ctx.canvas, 0, 0, Math.ceil(w / 2), h, 0, 0, Math.ceil(w / 2), h);
+  } else if (id === 'pixel') {
+    const cols = 96, rows = Math.max(1, Math.round(cols * h / w)), t = mk(cols, rows);
+    t.getContext('2d').drawImage(ctx.canvas, 0, 0, cols, rows);
+    ctx.imageSmoothingEnabled = false; ctx.drawImage(t, 0, 0, w, h); ctx.imageSmoothingEnabled = true;
+  } else if (id === 'halftone') {
+    const cell = Math.max(6, Math.round(w / 110)), cols = Math.ceil(w / cell), rows = Math.ceil(h / cell), t = mk(cols, rows), tx = t.getContext('2d', { willReadFrequently: true });
+    tx.drawImage(ctx.canvas, 0, 0, cols, rows); const d = tx.getImageData(0, 0, cols, rows).data;
+    ctx.fillStyle = '#fff7e6'; ctx.fillRect(0, 0, w, h);
+    for (let yy = 0; yy < rows; yy++) for (let xx = 0; xx < cols; xx++) {
+      const k = (yy * cols + xx) * 4, R = d[k], G = d[k + 1], B = d[k + 2], l = (.299 * R + .587 * G + .114 * B) / 255;
+      const rad = cell * .72 * Math.sqrt(1 - l * .7); if (rad < .4) continue;
+      const mx = Math.max(R, G, B), mn = Math.min(R, G, B), s = mx ? (mx - mn) / mx : 0, boost = .92 + s * .5;
+      ctx.fillStyle = `rgb(${Math.min(255, R * boost) | 0},${Math.min(255, G * boost) | 0},${Math.min(255, B * boost) | 0})`;
+      ctx.beginPath(); ctx.arc(xx * cell + cell / 2 + (yy % 2 ? cell / 2 : 0), yy * cell + cell / 2, rad, 0, 6.2832); ctx.fill();
+    }
   } else if (id === 'grain') {
-    ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = .5; ctx.drawImage(overlay('grain', w, h, (frame || 0) % 3), 0, 0);
+    ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = .5; ctx.drawImage(overlay('grain', w, h, ((frame || 0) >> 2) % 3), 0, 0);
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = .55; ctx.drawImage(overlay('vignette', w, h), 0, 0);
   } else {
     ctx.globalCompositeOperation = id === 'vignette' ? 'source-over' : 'screen';
+    if (id === 'pelangi') ctx.globalAlpha = .85;
     ctx.drawImage(overlay(id, w, h), 0, 0);
   }
   ctx.restore();

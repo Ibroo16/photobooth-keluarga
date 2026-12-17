@@ -627,7 +627,7 @@ function initBooth() {
     if (S.sticker !== 'none') kickDetect(pv);
     LOOKS.applyFilter(pctx, w, h, S.filter);
     if (S.sticker !== 'none') STICKERS.draw(pctx, liveFaces, S.sticker, w, h);
-    LOOKS.applyEffect(pctx, w, h, S.effect, (pvFrame++ >> 2));
+    LOOKS.applyEffect(pctx, w, h, S.effect, pvFrame++);
     pvCost = pvCost * .9 + (performance.now() - t0) * .1;
   }
   /* ---- konfeti ---- */
@@ -747,13 +747,13 @@ function initBooth() {
   }
   const extOf = mime => /mp4/.test(mime) ? 'mp4' : /webm/.test(mime) ? 'webm' : 'jpg';
   /* satu frame boomerang: potong 4:5, filter, stiker, efek, judul */
-  function renderFrame(W, H) {
+  function renderFrame(W, H, fi) {
     const c = mk(W, H), x = c.getContext('2d', { willReadFrequently: true }), vw = video.videoWidth, vh = video.videoHeight;
     const r = Math.max(W / vw, H / vh), sw = W / r, sh = H / r, sx = (vw - sw) / 2, sy = (vh - sh) / 2, mir = isFront() && S.mirror;
     x.save(); if (mir) { x.translate(W, 0); x.scale(-1, 1); } x.drawImage(video, sx, sy, sw, sh, 0, 0, W, H); x.restore();
     LOOKS.applyFilter(x, W, H, S.filter);
     if (S.sticker !== 'none') STICKERS.draw(x, mapFaces(liveFaces, isFront() && !mir, { vw, vh, sx: mir ? vw - sx - sw : sx, sy, sw, sh }), S.sticker, W, H);
-    LOOKS.applyEffect(x, W, H, S.effect, 0);
+    LOOKS.applyEffect(x, W, H, S.effect, (fi || 0) * 3);
     const g = x.createLinearGradient(0, H * .78, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.6)'); x.fillStyle = g; x.fillRect(0, H * .78, W, H * .22);
     x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle';
     x.font = `700 ${Math.round(W * .085)}px Caveat, cursive`; x.fillText(S.title, W / 2, H * .9, W * .9);
@@ -831,7 +831,7 @@ function initBooth() {
       info('Merekam… terus bergerak!');
       await PB.loadFonts();
       const W = 720, H = 900, frames = [];
-      for (let i = 0; i < 18; i++) { const t0 = performance.now(); frames.push(renderFrame(W, H)); await sleep(Math.max(0, 80 - (performance.now() - t0))); }
+      for (let i = 0; i < 18; i++) { const t0 = performance.now(); frames.push(renderFrame(W, H, i)); await sleep(Math.max(0, 80 - (performance.now() - t0))); }
       shutterSound(); info('Membuat boomerang… ✨');
       const blob = await encodeLoop(frames, W, H, 24, 3);
       if (!blob.size) throw new Error('rekaman kosong');
