@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="fonts.css">
 <script src="qrcode.js"></script>
 <script src="album.js" defer></script>
+<script src="wall.js" defer></script>
 <script src="peerjs.min.js"></script>
 <script src="templates.js"></script>
 <script src="custom.js"></script>
@@ -567,7 +568,7 @@
       <div data-p="mac"><h3>MacBook</h3><ol><li><b>Chrome:</b> klik ikon pasang di ujung kanan address bar, atau menu <b>⋮</b> → <b>Transmisikan, simpan, dan bagikan</b> → <b>Instal halaman sebagai aplikasi</b>.</li><li><b>Safari:</b> menu <b>File</b> → <b>Tambahkan ke Dock</b>.</li></ol></div>
       <div data-p="win"><h3>Laptop Windows</h3><ol><li>Buka di <b>Chrome</b> atau <b>Edge</b>.</li><li>Klik ikon pasang di ujung kanan address bar → <b>Instal</b>.</li><li>Aplikasi muncul di menu Start & desktop.</li></ol></div>
     </div>
-    <div class="instqr"><div class="qr" id="qrApp"></div><div>Scan untuk membuka photobooth di HP lain, lalu pasang dengan langkah di atas.<br><span id="appUrlTxt" style="word-break:break-all"></span></div></div>
+    <div class="instqr"><div class="qr" id="qrApp"></div><div>Scan untuk membuka halaman <b>Unduh Aplikasi</b> di HP lain, lalu tekan Pasang.<br><span id="appUrlTxt" style="word-break:break-all"></span></div></div>
   </div>
 </dialog>
 
@@ -608,8 +609,10 @@
         <span id="gCount" style="color:var(--muted)"></span>
         <div class="group gsort" id="gSort"><button class="chip" data-s="new" aria-pressed="true">Terbaru</button><button class="chip" data-s="top" aria-pressed="false">Terfavorit ❤</button></div>
         <button class="btn" id="slideBtn">Mode slideshow</button>
+        <button class="btn" id="wallBtn">🌌 Dinding 3D</button>
         <button class="btn primary" id="awardBtn">🏆 Umumkan Foto Terbaik</button>
         <button class="btn" id="gAlbumBtn">📘 Album PDF</button>
+        <a class="btn" href="unduh.html" id="gAppBtn">📲 Unduh aplikasi</a>
       </div>
     </div>
     <div class="leader" id="gLeader"></div>
@@ -683,7 +686,7 @@ window.addEventListener('appinstalled', () => { installEvt = null; const b = $('
 function showInstall() { const b = $('#installBtn'); if (b && !isStandalone()) b.style.display = 'inline-flex'; }
 function openInstallHelp() {
   document.querySelectorAll('#installDlg .plat > div').forEach(d => d.classList.toggle('me', d.dataset.p === platform));
-  const url = baseUrl() || location.href.split('?')[0]; qrInto($('#qrApp'), url); $('#appUrlTxt').textContent = url;
+  const url = (baseUrl() || location.href.split('?')[0]).replace(/index\.html$/, '') + 'unduh.html'; qrInto($('#qrApp'), url); $('#appUrlTxt').textContent = url;
   $('#installDlg').showModal();
 }
 const mode = params.get('mode') === 'remote' ? 'remote' : params.get('mode') === 'gallery' ? 'gallery' : 'booth';
@@ -1572,7 +1575,7 @@ function initRemote() {
    GALERI LIVE
    ====================================================================== */
 function initGallery() {
-  const api = params.get('api') || '', title = params.get('t') || 'Galeri Foto';
+  const api = params.get('api') || DEFAULT_SCRIPT_URL, title = params.get('t') || 'Galeri Foto';
   document.title = title + ' · Galeri'; $('#gTitle').textContent = title;
   const grid = $('#gGrid'), seen = new Map();
   let files = [], items = [], likes = {}, idx = 0, slide = null, sortBy = 'new';
@@ -1631,11 +1634,14 @@ function initGallery() {
       if (!j.ok) throw new Error(j.error);
       files = j.files;
       j.files.forEach(f => { if (typeof f.likes === 'number') likes[f.id] = f.likes; });
-      j.files.slice().reverse().forEach(f => { if (!seen.has(f.id)) { const t = makeTile(f); grid.prepend(t); seen.set(f.id, t); } });
+      const fresh = [];
+      j.files.slice().reverse().forEach(f => { if (!seen.has(f.id)) { const t = makeTile(f); grid.prepend(t); seen.set(f.id, t); fresh.push(f); } });
       const ids = new Set(j.files.map(f => f.id));
       for (const [id, el] of seen) if (!ids.has(id)) { el.remove(); seen.delete(id); }
       seen.forEach((_, id) => paintLike(id));
       items = j.files.filter(f => !isVid(f));
+      if (loadedOnce && window.PBWall?.isOpen()) fresh.filter(f => !isVid(f)).forEach(f => PBWall.push(f));
+      loadedOnce = true; window.PBWall?.count();
       order(); updateLeader();
       $('#gEmpty').style.display = j.files.length ? 'none' : 'block';
       $('#gEmpty').textContent = 'Belum ada foto. Foto baru akan muncul di sini otomatis.';
@@ -1682,6 +1688,13 @@ function initGallery() {
       return list.map(f => ({ time: f.time, likes: likes[f.id] || 0, load: async () => { if (!cache.has(f.id)) { pump(); if (!cache.has(f.id)) cache.set(f.id, fetchOne(f)); } const v = await cache.get(f.id); pump(); return v; } }));
     }
   });
+
+  /* dinding foto 3D untuk TV */
+  let loadedOnce = false;
+  $('#wallBtn').onclick = () => {
+    if (!items.length) return toast('Belum ada foto untuk dinding 3D');
+    PBWall.open({ title: $('#gTitle').textContent, files: () => items, thumb, qrUrl: location.href });
+  };
 
   /* pengumuman foto terbaik */
   let fxRun = false;

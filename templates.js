@@ -1537,6 +1537,194 @@ const ord = id => { const i = ORDER.indexOf(id); return i < 0 ? 999 : i; };
 T.sort((a, b) => ord(a.id) - ord(b.id));
 
 
+/* ---------- PAKET MEWAH ---------- */
+const GOLD = ['#7a5a1e', '#c9a24a', '#f3d98b', '#fff4cf', '#d8b25c', '#8a6a2a', '#e6c26a'];
+function goldFill(x, x0, y0, x1, y1) { const g = x.createLinearGradient(x0, y0, x1, y1); GOLD.forEach((c, i) => g.addColorStop(i / (GOLD.length - 1), c)); return g; }
+function goldText(x, str, o) {
+  if (!str) return;
+  x.save(); setSpacing(x, o.spacing); const s = o.upper ? str.toUpperCase() : str;
+  let size = o.size; do { x.font = `${o.weight || 600} ${size}px ${o.font}`; size -= 2; } while (o.max && x.measureText(s).width > o.max && size > 10);
+  const tw = x.measureText(s).width; x.textAlign = 'center'; x.textBaseline = 'middle';
+  if (o.shadow !== false) { x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 10; x.shadowOffsetY = 3; }
+  x.fillStyle = goldFill(x, o.x - tw / 2, o.y - size, o.x + tw / 2, o.y + size); x.fillText(s, o.x, o.y); x.restore();
+}
+function goldStroke(x, X, Y, W, H, r, lw) { x.save(); x.strokeStyle = goldFill(x, X, Y, X + W, Y + H); x.lineWidth = lw; rr(x, X, Y, W, H, r); x.stroke(); x.restore(); }
+function divider(x, cx, y, half, col) {
+  x.save(); x.fillStyle = col; x.strokeStyle = col; x.lineWidth = 2;
+  x.beginPath(); x.moveTo(cx - half, y); x.lineTo(cx - 22, y); x.moveTo(cx + 22, y); x.lineTo(cx + half, y); x.stroke();
+  x.translate(cx, y); x.rotate(Math.PI / 4); x.fillRect(-8, -8, 16, 16); x.restore();
+}
+function decoCorner(x, X, Y, sx, sy, s, fill) {   // ornamen art-deco bertingkat
+  x.save(); x.translate(X, Y); x.scale(sx, sy); x.strokeStyle = fill; x.lineWidth = 3;
+  for (let i = 0; i < 3; i++) { const o = i * s * .18; x.beginPath(); x.moveTo(o, s); x.lineTo(o, o); x.lineTo(s, o); x.stroke(); }
+  x.beginPath(); x.arc(s * .55, s * .55, s * .09, 0, 7); x.fillStyle = fill; x.fill(); x.restore();
+}
+function flourish(x, X, Y, sx, sy, s, col) {     // ukiran sudut gaya undangan
+  x.save(); x.translate(X, Y); x.scale(sx, sy); x.strokeStyle = col; x.lineWidth = 3.2; x.lineCap = 'round';
+  x.beginPath(); x.moveTo(0, s); x.bezierCurveTo(0, s * .3, s * .3, 0, s, 0); x.stroke();
+  x.beginPath(); x.moveTo(s * .18, s * .7); x.bezierCurveTo(s * .2, s * .32, s * .42, s * .2, s * .7, s * .18); x.stroke();
+  [[.22, .22, .12], [.45, .08, .07], [.08, .45, .07]].forEach(([a, b, r]) => { x.beginPath(); x.arc(s * a, s * b, s * r, 0, Math.PI * 1.6); x.stroke(); });
+  x.fillStyle = col; [[1, 0], [0, 1], [.7, .18], [.18, .7]].forEach(([a, b]) => { x.beginPath(); x.arc(s * a, s * b, 5, 0, 7); x.fill(); });
+  x.restore();
+}
+function sparkles(x, W, H, n, seed, cols, avoid) {
+  const r = rng(seed);
+  for (let i = 0; i < n; i++) {
+    let cx, cy, k = 0; do { cx = r() * W; cy = r() * H; k++; } while (avoid && avoid(cx, cy) && k < 20);
+    const s = 3 + r() * 11, c = cols[i % cols.length];
+    const g = x.createRadialGradient(cx, cy, 0, cx, cy, s * 3); g.addColorStop(0, c); g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g; x.beginPath(); x.arc(cx, cy, s * 3, 0, 7); x.fill();
+    if (r() < .45) { x.save(); x.translate(cx, cy); x.fillStyle = '#fffbe8'; [0, Math.PI / 2].forEach(a => { x.save(); x.rotate(a); x.beginPath(); x.ellipse(0, 0, s * 2.4, s * .22, 0, 0, 7); x.fill(); x.restore(); }); x.restore(); }
+  }
+}
+function marble(x, W, H, seed) {
+  const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#f7f5f1'); g.addColorStop(.5, '#ecebe7'); g.addColorStop(1, '#f5f3ee'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  const r = rng(seed);
+  for (let i = 0; i < 26; i++) {
+    let px = r() * W, py = r() * H * .2 - H * .1; const a = .35 + r() * .5, len = H * (.6 + r() * .8);
+    x.save(); x.strokeStyle = `rgba(${110 + r() * 40},${105 + r() * 35},${100 + r() * 30},${.08 + r() * .22})`; x.lineWidth = .8 + r() * (i < 5 ? 5 : 2.2);
+    x.shadowColor = 'rgba(120,110,100,.25)'; x.shadowBlur = 6; x.beginPath(); x.moveTo(px, py);
+    for (let t = 0; t < 14; t++) { const nx = px + Math.cos(a + (r() - .5) * 1.4) * len / 14, ny = py + Math.sin(a + (r() - .5) * 1.4) * len / 14 + len / 20; x.quadraticCurveTo((px + nx) / 2 + (r() - .5) * 40, (py + ny) / 2, nx, ny); px = nx; py = ny; }
+    x.stroke(); x.restore();
+  }
+}
+function velvet(x, W, H, c0, c1, seed) {
+  const g = x.createRadialGradient(W / 2, H * .4, 0, W / 2, H * .45, Math.hypot(W, H) * .65); g.addColorStop(0, c0); g.addColorStop(1, c1); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  const r = rng(seed); x.save(); x.globalAlpha = .06;
+  for (let i = 0; i < 18; i++) { const y = r() * H, gg = x.createLinearGradient(0, y - 120, 0, y + 120); gg.addColorStop(0, 'rgba(255,255,255,0)'); gg.addColorStop(.5, 'rgba(255,255,255,1)'); gg.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gg; x.fillRect(0, y - 120, W, 240); }
+  x.restore();
+}
+function kawungGold(x, W, H, step, alpha) {
+  x.save(); x.globalAlpha = alpha; x.strokeStyle = '#d8b25c'; x.lineWidth = 2;
+  for (let yy = 0; yy < H + step; yy += step) for (let xx = 0; xx < W + step; xx += step) {
+    const q = step * .3;
+    [[0, -1], [1, 0], [0, 1], [-1, 0]].forEach(([dx, dy]) => { x.beginPath(); x.ellipse(xx + dx * q, yy + dy * q, dx ? q : q * .55, dy ? q : q * .55, 0, 0, 7); x.stroke(); });
+    x.beginPath(); x.arc(xx, yy, 3, 0, 7); x.fillStyle = '#d8b25c'; x.fill();
+  }
+  x.restore();
+}
+function photoFrame(x, s, inner, outer) {    // bingkai emas di sekeliling slot
+  goldStroke(x, s.x - inner, s.y - inner, s.w + inner * 2, s.h + inner * 2, (s.r || 0) + inner, 4);
+  if (outer) goldStroke(x, s.x - outer, s.y - outer, s.w + outer * 2, s.h + outer * 2, (s.r || 0) + outer, 1.5);
+}
+
+/* M1. Emas Foil — hitam & emas art-deco */
+(function () {
+  const W = 1500, H = 1940, s = { x: 150, y: 190, w: 1200, h: 1250, r: 6 };
+  T.push({
+    id: 'luxgold', name: 'Mewah · Emas Foil', shots: 1, w: W, h: H, slots: [s],
+    bg(x) {
+      const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#15120d'); g.addColorStop(1, '#070605'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+      x.save(); x.globalAlpha = .1; x.strokeStyle = '#d8b25c'; x.lineWidth = 2;
+      for (let i = 0; i < 26; i++) { const a = Math.PI + i * Math.PI / 25; x.beginPath(); x.moveTo(W / 2, H + 40); x.lineTo(W / 2 + Math.cos(a) * 2400, H + 40 + Math.sin(a) * 2400); x.stroke(); }
+      x.restore();
+      sparkles(x, W, H, 30, 41, ['rgba(255,220,140,.55)', 'rgba(255,245,210,.5)'], (cx, cy) => (cx > s.x - 30 && cx < s.x + s.w + 30 && cy > s.y - 30 && cy < s.y + s.h + 30) || (cy > 1500 && cy < 1790 && cx > 120 && cx < W - 120));
+    },
+    fg(x, W2, H2, S) {
+      goldStroke(x, 40, 40, W - 80, H - 80, 0, 6); goldStroke(x, 62, 62, W - 124, H - 124, 0, 1.5);
+      photoFrame(x, s, 14, 30);
+      const cf = goldFill(x, 0, 0, W, H);
+      decoCorner(x, 80, 80, 1, 1, 90, cf); decoCorner(x, W - 80, 80, -1, 1, 90, cf); decoCorner(x, 80, H - 80, 1, -1, 90, cf); decoCorner(x, W - 80, H - 80, -1, -1, 90, cf);
+      goldText(x, S.title, { font: SERIF, weight: 600, size: 100, x: W / 2, y: 1585, max: 1240 });
+      divider(x, W / 2, 1670, 300, '#c9a24a');
+      goldText(x, S.subtitle, { font: SANS, weight: 600, size: 34, x: W / 2, y: 1740, max: 1100, spacing: 8, upper: true, shadow: false });
+    }
+  });
+})();
+
+/* M2. Marmer Emas — marmer putih, garis emas tipis */
+(function () {
+  const W = 1800, H = 1460, s = { x: 110, y: 110, w: 1580, h: 1000, r: 4 };
+  T.push({
+    id: 'luxmarmer', name: 'Mewah · Marmer Emas', shots: 1, w: W, h: H, slots: [s],
+    bg(x) { marble(x, W, H, 77); },
+    fg(x, W2, H2, S) {
+      photoFrame(x, s, 16, 34);
+      text(x, S.title, { font: SERIF, weight: 600, size: 84, color: '#2a2420', x: W / 2, y: 1240, max: 1500 });
+      divider(x, W / 2, 1312, 260, '#b8923e');
+      text(x, S.subtitle, { font: SANS, weight: 600, size: 30, color: '#7d6c58', x: W / 2, y: 1370, max: 1400, spacing: 7, upper: true });
+    }
+  });
+})();
+
+/* M3. Beludru Merah — 2 foto, bingkai emas */
+(function () {
+  const W = 1240, H = 1900, A = { x: 140, y: 150, w: 960, h: 680, r: 6 }, B = { x: 140, y: 900, w: 960, h: 680, r: 6 };
+  T.push({
+    id: 'luxbeludru', name: 'Mewah · Beludru Merah', shots: 2, w: W, h: H, slots: [A, B],
+    bg(x) { velvet(x, W, H, '#8e1b2b', '#2c050b', 9); },
+    fg(x, W2, H2, S) {
+      goldStroke(x, 44, 44, W - 88, H - 88, 26, 5); goldStroke(x, 66, 66, W - 132, H - 132, 18, 1.5);
+      photoFrame(x, A, 12, 0); photoFrame(x, B, 12, 0);
+      const cf = goldFill(x, 0, 0, W, H); flourish(x, 84, 84, 1, 1, 110, cf); flourish(x, W - 84, 84, -1, 1, 110, cf); flourish(x, 84, H - 84, 1, -1, 110, cf); flourish(x, W - 84, H - 84, -1, -1, 110, cf);
+      goldText(x, S.title, { font: SERIF, weight: 600, size: 78, x: W / 2, y: 1692, max: 1000 });
+      goldText(x, S.subtitle, { font: SANS, weight: 600, size: 28, x: W / 2, y: 1772, max: 900, spacing: 6, upper: true, shadow: false });
+    }
+  });
+})();
+
+/* M4. Batik Emas — navy dengan kawung emas, 4 foto */
+(function () {
+  const W = 1800, H = 1760, S4 = [0, 1, 2, 3].map(i => ({ x: 120 + (i % 2) * 800, y: 120 + Math.floor(i / 2) * 590, w: 760, h: 550, r: 8 }));
+  T.push({
+    id: 'luxbatik', name: 'Mewah · Batik Emas', shots: 4, w: W, h: H, slots: S4,
+    bg(x) {
+      const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#13213f'); g.addColorStop(1, '#0a1226'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+      kawungGold(x, W, H, 120, .13);
+    },
+    fg(x, W2, H2, S) {
+      goldStroke(x, 40, 40, W - 80, H - 80, 0, 5); goldStroke(x, 62, 62, W - 124, H - 124, 0, 1.5);
+      S4.forEach(s => photoFrame(x, s, 10, 0));
+      x.save(); x.fillStyle = 'rgba(10,18,38,.75)'; x.fillRect(80, 1330, W - 160, 340); x.restore();
+      goldText(x, S.title, { font: SERIF, weight: 600, size: 96, x: W / 2, y: 1445, max: 1560 });
+      divider(x, W / 2, 1530, 320, '#c9a24a');
+      goldText(x, S.subtitle, { font: SANS, weight: 600, size: 32, x: W / 2, y: 1595, max: 1400, spacing: 8, upper: true, shadow: false });
+    }
+  });
+})();
+
+/* M5. Undangan Klasik — gading, foto melengkung, kaligrafi */
+(function () {
+  const W = 1500, H = 2040, s = { x: 250, y: 250, w: 1000, h: 1250, shape: 'arch' };
+  T.push({
+    id: 'luxundangan', name: 'Mewah · Undangan Klasik', shots: 1, w: W, h: H, slots: [s],
+    bg(x) {
+      const g = x.createRadialGradient(W / 2, H * .45, 100, W / 2, H / 2, H * .8); g.addColorStop(0, '#fffaf0'); g.addColorStop(1, '#efe3cc'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+      x.save(); x.globalAlpha = .05; const r = rng(5); for (let i = 0; i < 2200; i++) { x.fillStyle = r() < .5 ? '#000' : '#a07a3a'; x.fillRect(r() * W, r() * H, 2, 2); } x.restore();
+    },
+    fg(x, W2, H2, S) {
+      x.save(); x.strokeStyle = goldFill(x, s.x, s.y, s.x + s.w, s.y + s.h); x.lineWidth = 5;
+      shapePath(x, s.x - 18, s.y - 18, s.w + 36, s.h + 36, 0, 'arch'); x.stroke(); x.lineWidth = 1.6; shapePath(x, s.x - 38, s.y - 38, s.w + 76, s.h + 76, 0, 'arch'); x.stroke(); x.restore();
+      const cf = goldFill(x, 0, 0, W, H); flourish(x, 70, 70, 1, 1, 170, cf); flourish(x, W - 70, 70, -1, 1, 170, cf); flourish(x, 70, H - 70, 1, -1, 170, cf); flourish(x, W - 70, H - 70, -1, -1, 170, cf);
+      text(x, S.title, { font: HAND, weight: 700, size: 130, color: '#6b4a16', x: W / 2, y: 1680, max: 1250 });
+      divider(x, W / 2, 1775, 230, '#b8923e');
+      text(x, S.subtitle, { font: SERIF, weight: 600, size: 40, color: '#7d6440', x: W / 2, y: 1850, max: 1100, spacing: 3 });
+      heart(x, W / 2, 150, 34, '#c9a24a');
+    }
+  });
+})();
+
+/* M6. Champagne — kilau sampanye, foto bulat-lembut */
+(function () {
+  const W = 1600, H = 1880, s = { x: 150, y: 150, w: 1300, h: 1300, r: 60 };
+  T.push({
+    id: 'luxchampagne', name: 'Mewah · Champagne', shots: 1, w: W, h: H, slots: [s],
+    bg(x) {
+      const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#fbf0dc'); g.addColorStop(.55, '#efd6ad'); g.addColorStop(1, '#d9b47c'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+      sparkles(x, W, H, 70, 23, ['rgba(255,255,255,.75)', 'rgba(255,236,190,.7)', 'rgba(255,214,150,.6)'], (cx, cy) => (cx > s.x && cx < s.x + s.w && cy > s.y && cy < s.y + s.h) || (cy > 1520 && cy < 1760 && cx > 100 && cx < W - 100));
+    },
+    fg(x, W2, H2, S) {
+      x.save(); x.strokeStyle = '#fff'; x.lineWidth = 14; rr(x, s.x - 7, s.y - 7, s.w + 14, s.h + 14, s.r + 7); x.stroke(); x.restore();
+      photoFrame(x, s, 24, 0);
+      text(x, S.title, { font: HAND, weight: 700, size: 120, color: '#7a5320', x: W / 2, y: 1600, max: 1400, shadow: 'rgba(255,255,255,.6)', blur: 6 });
+      text(x, S.subtitle, { font: SANS, weight: 600, size: 32, color: '#8d6a3a', x: W / 2, y: 1705, max: 1300, spacing: 8, upper: true });
+    }
+  });
+})();
+
+/* paket mewah tampil paling depan */
+{ const L = T.filter(t => t.id.startsWith('lux')); L.reverse().forEach(t => { T.splice(T.indexOf(t), 1); T.unshift(t); }); }
+
 /* ---------- penyusun ---------- */
 function drawCover(x, img, dx, dy, dw, dh) {
   const iw = img.width, ih = img.height, r = Math.max(dw / iw, dh / ih), sw = dw / r, sh = dh / r;

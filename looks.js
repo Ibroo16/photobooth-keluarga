@@ -15,7 +15,9 @@ const FILTERS = {
   dingin:  { label: 'Dingin', con: 1.05, gain: [.92, 1.0, 1.08], add: [0, 3, 10] },
   sepia:   { label: 'Sepia', sepia: 1, con: 1.06 },
   bw:      { label: 'Hitam Putih', bw: true, con: 1.12 },
-  noir:    { label: 'Noir', bw: true, con: 1.5, bright: -10 }
+  noir:    { label: 'Noir', bw: true, con: 1.5, bright: -10 },
+  glam:    { label: 'Glam ✨', pre: 'glam', sat: 1.12, con: 1.1, gain: [1.04, 1.0, .97], add: [4, 1, 3], sh: [-4, -6, 2], hi: [10, 5, 6] },
+  studio:  { label: 'Studio Pro', pre: 'studio', sat: 1.08, con: 1.1, sh: [-6, -2, 6], hi: [10, 6, 0], bright: 3 }
 };
 
 /* ---------- 7 efek ---------- */
@@ -60,8 +62,38 @@ function mk(w, h) { const c = document.createElement('canvas'); c.width = w; c.h
 
 /* ---------- filter per piksel ---------- */
 const toneCache = {};
+/* blur cepat: kecilkan lalu besarkan lagi (GPU, aman untuk pratinjau langsung) */
+function softCopy(src, w, h, div) {
+  const sw = Math.max(4, Math.round(w / div)), sh = Math.max(4, Math.round(h / div));
+  const a = mk(sw, sh), ax = a.getContext('2d'); ax.imageSmoothingQuality = 'high'; ax.drawImage(src, 0, 0, sw, sh);
+  const b = mk(w, h), bx = b.getContext('2d'); bx.imageSmoothingQuality = 'high'; bx.drawImage(a, 0, 0, w, h); return b;
+}
+/* Glam: kulit halus + cahaya lembut. Studio: latar sedikit kabur seperti lensa mahal + lampu kunci. */
+function preFilter(ctx, w, h, kind) {
+  const m = Math.min(w, h), src = ctx.canvas;
+  if (kind === 'glam') {
+    const soft = softCopy(src, w, h, Math.max(3, m / 160));
+    ctx.save(); ctx.globalAlpha = .3; ctx.drawImage(soft, 0, 0); ctx.restore();              // haluskan detail kulit
+    const glow = softCopy(src, w, h, Math.max(6, m / 40));
+    ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = .11; ctx.drawImage(glow, 0, 0); ctx.restore();   // bloom
+    const g = ctx.createRadialGradient(w / 2, h * .42, m * .1, w / 2, h / 2, Math.hypot(w, h) * .6);
+    g.addColorStop(0, 'rgba(255,236,220,0)'); g.addColorStop(1, 'rgba(50,15,35,.32)'); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  } else if (kind === 'studio') {
+    const blur = softCopy(src, w, h, Math.max(5, m / 70)), mask = mk(w, h), mx = mask.getContext('2d');
+    mx.drawImage(blur, 0, 0); mx.globalCompositeOperation = 'destination-in';
+    const g = mx.createRadialGradient(w / 2, h * .48, m * .28, w / 2, h * .48, Math.hypot(w, h) * .55);
+    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,1)'); mx.fillStyle = g; mx.fillRect(0, 0, w, h);
+    ctx.drawImage(mask, 0, 0);                                                                     // latar kabur
+    const soft = softCopy(src, w, h, Math.max(3, m / 220)); ctx.save(); ctx.globalAlpha = .25; ctx.drawImage(soft, 0, 0); ctx.restore();
+    const k = ctx.createRadialGradient(w * .38, h * .3, 0, w * .38, h * .3, m * .9); k.addColorStop(0, 'rgba(255,245,230,.16)'); k.addColorStop(1, 'rgba(255,245,230,0)');
+    ctx.save(); ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = k; ctx.fillRect(0, 0, w, h); ctx.restore();
+    const v = ctx.createRadialGradient(w / 2, h / 2, m * .35, w / 2, h / 2, Math.hypot(w, h) * .62); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.38)');
+    ctx.fillStyle = v; ctx.fillRect(0, 0, w, h);
+  }
+}
 function applyFilter(ctx, w, h, id) {
   const f = FILTERS[id]; if (!f || id === 'none') return;
+  if (f.pre) preFilter(ctx, w, h, f.pre);
   const im = ctx.getImageData(0, 0, w, h), d = im.data;
   let tone = toneCache[id];
   if (!tone) {

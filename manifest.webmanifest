@@ -1,7 +1,7 @@
 {
   "name": "Photobooth Keluarga",
   "short_name": "Photobooth",
-  "description": "Photobooth acara keluarga: kamera, 21 template, filter & efek, langsung tersimpan ke Google Drive.",
+  "description": "Photobooth acara keluarga: kamera MacBook & HP, 60+ template termasuk paket Mewah, filter Glam & Studio, boomerang, video ucapan, galeri live 3D, voting foto terbaik, album PDF — semua tersimpan ke Google Drive.",
   "id": "./",
   "start_url": "./?source=app",
   "scope": "./",
@@ -41,6 +41,28 @@
   ],
   "shortcuts": [
     {
+      "name": "Photobooth",
+      "short_name": "Photobooth",
+      "url": "./?source=shortcut",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Galeri live",
+      "short_name": "Galeri",
+      "url": "./?mode=gallery",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
       "name": "Remote tombol foto",
       "short_name": "Remote",
       "url": "./?mode=remote",
@@ -50,6 +72,44 @@
           "sizes": "192x192"
         }
       ]
+    }
+  ],
+  "dir": "ltr",
+  "prefer_related_applications": false,
+  "launch_handler": {
+    "client_mode": [
+      "focus-existing",
+      "auto"
+    ]
+  },
+  "screenshots": [
+    {
+      "src": "shot-wide-booth.jpg",
+      "sizes": "1920x1080",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "Photobooth dengan template Mewah dan filter Studio Pro"
+    },
+    {
+      "src": "shot-wide-wall.jpg",
+      "sizes": "1920x1080",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "Dinding foto 3D untuk TV"
+    },
+    {
+      "src": "shot-narrow-gallery.jpg",
+      "sizes": "780x1688",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Galeri live di HP tamu dengan voting ❤"
+    },
+    {
+      "src": "shot-narrow-unduh.jpg",
+      "sizes": "780x1688",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Pasang aplikasi di HP"
     }
   ]
 }
