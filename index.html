@@ -17,6 +17,7 @@
 <script src="peerjs.min.js"></script>
 <script src="templates.js"></script>
 <script src="looks.js"></script>
+<script src="stickers.js"></script>
 <style>
   :root{--bg:#14110f;--panel:#1f1a17;--line:#3a312b;--text:#f6efe6;--muted:#b9ab9c;--accent:#f2b45a;--ok:#7bd389;--warn:#f2b45a;--err:#ef7a6b}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -133,6 +134,30 @@
   .btn.danger:hover{background:#4a221d}
   .btn.danger.solid{background:var(--err);border-color:var(--err);color:#1b0f0d}
   #confirmDlg{max-width:min(460px,92vw)}
+  .modes{display:flex;gap:3px;background:#0009;border:1px solid #ffffff1f;border-radius:999px;padding:4px;backdrop-filter:blur(8px)}
+  .modes .chip{border-radius:999px;padding:7px 14px;font-weight:600}
+  body[data-cmode=boomerang] .shutter span{background:conic-gradient(from 0deg,#ff6b8b,#f2b45a,#7bd389,#6bc5ff,#c79bff,#ff6b8b)}
+  body[data-cmode=ucapan] .shutter span{background:#ef4444}
+  body[data-cmode=boomerang] #tplRail, body[data-cmode=ucapan] #tplRail, body[data-cmode=ucapan] .lookwrap{display:none}
+  #recBar{position:absolute;left:50%;bottom:max(28px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:10;display:none;align-items:center;gap:14px;background:#000c;border:1px solid #ffffff26;border-radius:999px;padding:10px 12px 10px 18px;backdrop-filter:blur(8px);white-space:nowrap}
+  body.recording #recBar{display:flex}
+  .recdot{width:14px;height:14px;border-radius:50%;background:#ef4444;animation:blink 1s infinite}
+  @keyframes blink{50%{opacity:.25}}
+  #recTime{font-variant-numeric:tabular-nums;font-weight:700;font-size:18px}
+  .recprog{width:min(220px,30vw);height:6px;border-radius:3px;background:#ffffff26;overflow:hidden}
+  .recprog i{display:block;height:100%;width:0;background:#ef4444}
+  #recStop{border:0;background:#fff;color:#111;border-radius:999px;padding:9px 16px;font-weight:700}
+  .result video.main{width:100%;max-height:78dvh;border-radius:10px;background:#000;display:none}
+  .wa{display:flex;flex-direction:column;gap:6px;width:100%}
+  .wa label{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+  .wa .row{flex-wrap:nowrap}
+  .wa input{flex:1;min-width:0;background:#151210;border:1px solid var(--line);color:var(--text);padding:10px 12px;border-radius:10px;font:inherit;font-size:16px}
+  .wa .btn{background:#25d366;border-color:#25d366;color:#06240f;padding:10px 14px}
+  .wa .btn:disabled{opacity:.45;cursor:not-allowed}
+  .wa .hint2{font-size:12px;color:var(--muted);min-height:1em}
+  .tile .vbadge{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:38px;height:38px;border-radius:50%;background:#000a;display:grid;place-items:center;color:#fff;font-size:15px}
+  .masonry .vtile{position:relative}
+  .masonry .vtile::after{content:'▶';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:54px;height:54px;border-radius:50%;background:#000a;color:#fff;display:grid;place-items:center;font-size:20px}
   #installBtn{display:none;width:auto;padding:0 14px;border-radius:999px;gap:8px;font-size:14px;font-weight:600;background:var(--accent);color:#1b1512;border-color:var(--accent)}
   #installBtn svg{stroke:#1b1512}
   #installDlg{max-width:min(760px,94vw)}
@@ -239,16 +264,18 @@
   <div id="count"></div>
   <div id="flash"></div>
   <canvas id="fx"></canvas>
+  <div id="recBar"><span class="recdot"></span><span id="recTime">0:00</span><div class="recprog"><i id="recProg"></i></div><button id="recStop">■ Selesai</button></div>
   <footer class="controls">
     <div class="rail" id="tplRail"></div>
     <div class="bar">
       <div class="lookwrap">
         <button class="looktoggle" id="lookToggle" title="Tampilkan / sembunyikan filter (tombol F)"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg><span id="lookToggleTxt">Sembunyikan filter</span></button>
-        <div class="looks"><div class="group" id="filterChips"></div><div class="group" id="effectChips"></div></div>
+        <div class="looks"><div class="group" id="filterChips"></div><div class="group" id="effectChips"></div><div class="group" id="stickerChips"></div></div>
       </div>
       <div class="shutwrap">
+        <div class="modes" id="modeChips"></div>
         <button class="shutter" id="shoot" title="Ambil foto"><span></span></button>
-        <div class="hint kb">Tekan tombol atau <b>Spasi</b></div>
+        <div class="hint kb" id="shutHint">Tekan tombol atau <b>Spasi</b></div>
       </div>
       <div class="rightside">
         <button class="icon" id="flipBtn" title="Ganti kamera" style="display:none"><svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v12H3z"/><path d="M9 13a3 3 0 0 1 5-2.2M15 13a3 3 0 0 1-5 2.2"/><path d="M14 9v2h-2M10 17v-2h2"/></svg></button>
@@ -260,11 +287,17 @@
 <dialog id="resultDlg">
   <div class="result">
     <img class="main" id="resultImg" alt="Hasil foto">
+    <video class="main" id="resultVid" playsinline></video>
     <aside>
       <h2>Cantiknya!</h2>
       <div class="status"><span class="dot" id="upDot"></span><span id="upText"></span></div>
       <div class="qr" id="qr"></div>
       <div class="hint" id="qrHint" style="display:none;text-shadow:none;color:var(--muted)">Scan pakai HP untuk menyimpan fotonya</div>
+      <div class="wa" id="waBox">
+        <label for="waNum">Kirim ke WhatsApp tamu</label>
+        <div class="row"><input id="waNum" type="tel" inputmode="tel" autocomplete="off" placeholder="08xx xxxx xxxx"><button class="btn" id="waBtn">Kirim</button></div>
+        <div class="hint2" id="waHint"></div>
+      </div>
       <div class="btns">
         <button class="btn primary" id="againBtn">Foto lagi <span id="autoT"></span></button>
         <button class="btn" id="dlBtn">Simpan / bagikan</button>
@@ -329,6 +362,7 @@
       <div class="field full"><label>Keterangan / tanggal</label><input type="text" name="subtitle"></div>
       <div class="field"><label>Hitung mundur (detik)</label><input type="number" name="countdown" min="1" max="10"></div>
       <div class="field"><label>Tutup hasil otomatis (detik, 0 = tidak)</label><input type="number" name="autoClose" min="0" max="120"></div>
+      <div class="field"><label>Durasi video ucapan (detik)</label><input type="number" name="msgSeconds" min="5" max="60"></div>
       <div class="field full"><label>Kamera</label><select name="cameraId" id="camSelect"></select></div>
       <label class="check"><input type="checkbox" name="mirror"> Hasil kamera depan seperti cermin</label>
       <label class="check"><input type="checkbox" name="sound"> Bunyi hitung mundur</label>
@@ -377,9 +411,11 @@
       <div class="rcount" id="rCount"></div>
     </div>
     <div class="rlinks" id="rLinks"></div>
+    <div class="rtpl" id="rMode"></div>
     <div class="rtpl" id="rTpl"></div>
     <div class="rtpl" id="rFilter"></div>
     <div class="rtpl" id="rEffect"></div>
+    <div class="rtpl" id="rSticker"></div>
     <button class="shutter rbig" id="rShoot" disabled><span></span></button>
     <div class="hint" style="text-align:center">Tekan tombol, lalu tersenyum ke kamera photobooth</div>
   </div>
@@ -459,7 +495,7 @@ function initBooth() {
   const DEFAULTS = {
     title: 'Kumpul Keluarga Besar', subtitle: '17 Desember 2026',
     countdown: 3, autoClose: 20, mirror: true, sound: true,
-    template: 'klasik', filter: 'none', effect: 'none', cameraId: '', facing: 'user', prompts: true, confetti: true, hideLooks: false,
+    template: 'klasik', filter: 'none', effect: 'none', cameraId: '', facing: 'user', prompts: true, confetti: true, hideLooks: false, mode: 'foto', sticker: 'none', msgSeconds: 15,
     scriptUrl: '', secret: '', share: true, room: ''
   };
   let S = { ...DEFAULTS };
@@ -480,6 +516,12 @@ function initBooth() {
   const FILTERS = LOOKS.FILTERS, EFFECTS = LOOKS.EFFECTS;
   if (!FILTERS[S.filter]) S.filter = 'none';
   if (!EFFECTS[S.effect]) S.effect = 'none';
+  const STK = STICKERS.LIST;
+  const MODES = { foto: { label: 'Foto', hint: 'Tekan tombol atau <b>Spasi</b>' }, boomerang: { label: 'Boomerang', hint: 'Bergeraklah saat merekam! · <b>Spasi</b>' }, ucapan: { label: 'Video Ucapan', hint: 'Rekam pesan untuk keluarga · <b>Spasi</b>' } };
+  if (!MODES[S.mode]) S.mode = 'foto';
+  if (!STK[S.sticker]) S.sticker = 'none';
+  const kindName = r => r.kind === 'boomerang' ? 'boomerang' : r.kind === 'ucapan' ? 'video ucapan' : 'foto';
+  const isVideo = r => /^video\//.test(r.mime || '');
   const tpl = () => PB.byId(S.template);
 
   /* ---- penyimpanan lokal ---- */
@@ -498,16 +540,24 @@ function initBooth() {
     $('#evTitle').textContent = S.title; $('#evSub').textContent = S.subtitle;
     video.classList.toggle('mirror', isFront());
     document.body.classList.toggle('looks-hidden', !!S.hideLooks);
-    const active = [S.filter !== 'none' ? FILTERS[S.filter].label : '', S.effect !== 'none' ? EFFECTS[S.effect].label : ''].filter(Boolean).join(' + ');
+    const active = [S.filter !== 'none' ? FILTERS[S.filter].label : '', S.effect !== 'none' ? EFFECTS[S.effect].label : '', S.sticker !== 'none' ? STK[S.sticker] : ''].filter(Boolean).join(' + ');
     $('#lookToggleTxt').innerHTML = S.hideLooks ? 'Filter & Efek' + (active ? ` · <span class="cur"></span>` : '') : 'Sembunyikan filter';
     if (S.hideLooks && active) $('#lookToggleTxt .cur').textContent = active;
-    [['#filterChips', FILTERS, 'filter', 'Filter'], ['#effectChips', EFFECTS, 'effect', 'Efek']].forEach(([sel, list, key, label]) => {
+    const stkList = Object.fromEntries(Object.entries(STK).map(([k, v]) => [k, { label: v }]));
+    [['#filterChips', FILTERS, 'filter', 'Filter'], ['#effectChips', EFFECTS, 'effect', 'Efek'], ['#stickerChips', stkList, 'sticker', 'Stiker']].forEach(([sel, list, key, label]) => {
       const box = $(sel); box.innerHTML = `<span class="glabel">${label}</span>`;
       Object.entries(list).forEach(([k, v]) => {
         const b = document.createElement('button'); b.className = 'chip'; b.textContent = v.label; b.setAttribute('aria-pressed', S[key] === k);
         b.onclick = () => setLook(key, k); box.appendChild(b);
       });
     });
+    document.body.dataset.cmode = S.mode;
+    const mc = $('#modeChips'); mc.innerHTML = '';
+    Object.entries(MODES).forEach(([k, v]) => {
+      const b = document.createElement('button'); b.className = 'chip'; b.textContent = v.label; b.setAttribute('aria-pressed', S.mode === k);
+      b.onclick = () => { b.blur(); setMode(k); }; mc.appendChild(b);
+    });
+    $('#shutHint').innerHTML = MODES[S.mode].hint;
     document.querySelectorAll('#tplRail .tpl').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === S.template));
   }
   async function buildRail() {
@@ -530,16 +580,41 @@ function initBooth() {
   function toggleLooks() { S.hideLooks = !S.hideLooks; saveS(); applyLook(); }
   $('#lookToggle').onclick = e => { e.currentTarget.blur(); toggleLooks(); };
   function setLook(key, val) {
-    const list = key === 'filter' ? FILTERS : EFFECTS; if (!list[val]) return;
+    const list = key === 'filter' ? FILTERS : key === 'effect' ? EFFECTS : STK; if (!list[val]) return;
     S[key] = val; saveS(); applyLook(); broadcastState();
-    const btn = $(key === 'filter' ? '#filterChips' : '#effectChips').querySelector('[aria-pressed=true]'); btn?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+    if (key === 'sticker' && val !== 'none') ensureStickers();
+    const btn = $('#' + key + 'Chips').querySelector('[aria-pressed=true]'); btn?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  }
+  function setMode(m) { if (!MODES[m] || busy) return; S.mode = m; saveS(); applyLook(); broadcastState(); }
+  /* ---- stiker wajah ---- */
+  let liveFaces = [], detBusy = false, lostFrames = 0;
+  const detC = document.createElement('canvas');
+  function ensureStickers() {
+    if (STICKERS.state === 'ready') return Promise.resolve();
+    if (STICKERS.state !== 'loading') toast('Menyiapkan stiker wajah… (sekali saja)', 4000);
+    return STICKERS.load().then(() => { toast('Stiker siap! Hadapkan wajah ke kamera 😎'); }).catch(() => toast('Stiker gagal dimuat. Cek internet lalu pilih stiker lagi.'));
+  }
+  function kickDetect(src) {
+    if (detBusy || STICKERS.state !== 'ready') return;
+    detBusy = true;
+    const sc = Math.min(1, 416 / Math.max(src.width, src.height));
+    detC.width = Math.round(src.width * sc); detC.height = Math.round(src.height * sc);
+    detC.getContext('2d').drawImage(src, 0, 0, detC.width, detC.height);
+    STICKERS.detect(detC).then(f => {
+      if (f.length) { liveFaces = STICKERS.smooth(liveFaces, f, .65); lostFrames = 0; }
+      else if (++lostFrames > 3) liveFaces = [];
+    }).catch(() => {}).finally(() => { detBusy = false; });
+  }
+  /* wajah dari pratinjau (selalu cermin utk kamera depan) → koordinat gambar lain */
+  function mapFaces(faces, flip, crop) {
+    return (faces || []).map(f => { const o = {}; for (const k in f) { let X = flip ? 1 - f[k].x : f[k].x, Y = f[k].y; if (crop) { X = (X * crop.vw - crop.sx) / crop.sw; Y = (Y * crop.vh - crop.sy) / crop.sh; } o[k] = { x: X, y: Y }; } return o; });
   }
   /* ---- pratinjau langsung filter & efek ---- */
   const pv = $('#pv'), pctx = pv.getContext('2d', { willReadFrequently: true });
   let pvFrame = 0, pvSkip = 0, pvCost = 0;
   function pvLoop() {
     requestAnimationFrame(pvLoop);
-    const active = (S.filter !== 'none' || S.effect !== 'none') && stream && video.videoWidth;
+    const active = S.mode !== 'ucapan' && (S.filter !== 'none' || S.effect !== 'none' || S.sticker !== 'none') && stream && video.videoWidth;
     pv.style.display = active ? 'block' : 'none'; video.style.visibility = active ? 'hidden' : 'visible';
     if (!active) return;
     if (pvCost > 30 && (pvSkip++ % 2)) return;        // perangkat lambat: setengah frame
@@ -549,7 +624,10 @@ function initBooth() {
     pctx.setTransform(1, 0, 0, 1, 0, 0);
     if (isFront()) { pctx.translate(w, 0); pctx.scale(-1, 1); }
     pctx.drawImage(video, 0, 0, w, h); pctx.setTransform(1, 0, 0, 1, 0, 0);
-    LOOKS.applyFilter(pctx, w, h, S.filter); LOOKS.applyEffect(pctx, w, h, S.effect, (pvFrame++ >> 2));
+    if (S.sticker !== 'none') kickDetect(pv);
+    LOOKS.applyFilter(pctx, w, h, S.filter);
+    if (S.sticker !== 'none') STICKERS.draw(pctx, liveFaces, S.sticker, w, h);
+    LOOKS.applyEffect(pctx, w, h, S.effect, (pvFrame++ >> 2));
     pvCost = pvCost * .9 + (performance.now() - t0) * .1;
   }
   /* ---- konfeti ---- */
@@ -642,28 +720,84 @@ function initBooth() {
   const nextPose = () => { if (!poseBag.length) poseBag = POSES.slice().sort(() => Math.random() - .5); return poseBag.pop(); };
 
   /* ---- ambil foto (filter dihitung per piksel agar sama di semua browser) ---- */
-  function grab() {
+  async function grab() {
     const w = video.videoWidth, h = video.videoHeight, c = document.createElement('canvas'); c.width = w; c.height = h;
     const x = c.getContext('2d', { willReadFrequently: true });
-    if (isFront() && S.mirror) { x.translate(w, 0); x.scale(-1, 1); }
+    const mir = isFront() && S.mirror;
+    if (mir) { x.translate(w, 0); x.scale(-1, 1); }
     x.drawImage(video, 0, 0, w, h);
     x.setTransform(1, 0, 0, 1, 0, 0);
+    let faces = [];
+    if (S.sticker !== 'none' && STICKERS.state === 'ready') {
+      try { const sc = Math.min(1, 640 / Math.max(w, h)), d = document.createElement('canvas'); d.width = Math.round(w * sc); d.height = Math.round(h * sc); d.getContext('2d').drawImage(c, 0, 0, d.width, d.height); faces = await STICKERS.detect(d); } catch (e) {}
+      if (!faces.length) faces = mapFaces(liveFaces, isFront() && !mir);
+    }
     LOOKS.applyFilter(x, w, h, S.filter);
+    STICKERS.draw(x, faces, S.sticker, w, h);
     LOOKS.applyEffect(x, w, h, S.effect, 0);
     return c;
+  }
+  const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  const blobToData = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); });
+  function pickMime(audio) {
+    if (!window.MediaRecorder) return null;
+    const L = audio ? ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
+                    : ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+    return L.find(m => MediaRecorder.isTypeSupported(m)) || '';
+  }
+  const extOf = mime => /mp4/.test(mime) ? 'mp4' : /webm/.test(mime) ? 'webm' : 'jpg';
+  /* satu frame boomerang: potong 4:5, filter, stiker, efek, judul */
+  function renderFrame(W, H) {
+    const c = mk(W, H), x = c.getContext('2d', { willReadFrequently: true }), vw = video.videoWidth, vh = video.videoHeight;
+    const r = Math.max(W / vw, H / vh), sw = W / r, sh = H / r, sx = (vw - sw) / 2, sy = (vh - sh) / 2, mir = isFront() && S.mirror;
+    x.save(); if (mir) { x.translate(W, 0); x.scale(-1, 1); } x.drawImage(video, sx, sy, sw, sh, 0, 0, W, H); x.restore();
+    LOOKS.applyFilter(x, W, H, S.filter);
+    if (S.sticker !== 'none') STICKERS.draw(x, mapFaces(liveFaces, isFront() && !mir, { vw, vh, sx: mir ? vw - sx - sw : sx, sy, sw, sh }), S.sticker, W, H);
+    LOOKS.applyEffect(x, W, H, S.effect, 0);
+    const g = x.createLinearGradient(0, H * .78, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.6)'); x.fillStyle = g; x.fillRect(0, H * .78, W, H * .22);
+    x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.font = `700 ${Math.round(W * .085)}px Caveat, cursive`; x.fillText(S.title, W / 2, H * .9, W * .9);
+    x.font = `600 ${Math.round(W * .028)}px Inter, sans-serif`; x.globalAlpha = .85; x.fillText((S.subtitle || '').toUpperCase(), W / 2, H * .955, W * .9); x.globalAlpha = 1;
+    return c;
+  }
+  async function encodeLoop(frames, W, H, fps, loops) {
+    const c = mk(W, H), x = c.getContext('2d'); x.drawImage(frames[0], 0, 0);
+    const stream = c.captureStream(fps), mime = pickMime(false);
+    const mr = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 4e6 } : { videoBitsPerSecond: 4e6 });
+    const chunks = []; mr.ondataavailable = e => e.data.size && chunks.push(e.data);
+    const done = new Promise(r => mr.onstop = r);
+    mr.start(250);
+    const seq = []; for (let l = 0; l < loops; l++) seq.push(...frames, ...frames.slice(1, -1).reverse());
+    for (const f of seq) { x.drawImage(f, 0, 0); await sleep(1000 / fps); }
+    await sleep(200); mr.stop(); await done; stream.getTracks().forEach(t => t.stop());
+    return new Blob(chunks, { type: (mr.mimeType || mime || 'video/webm').split(';')[0] });
   }
   function thumbOf(canvas, max = 420) {
     const s = max / Math.max(canvas.width, canvas.height), t = document.createElement('canvas');
     t.width = Math.round(canvas.width * s); t.height = Math.round(canvas.height * s);
     t.getContext('2d').drawImage(canvas, 0, 0, t.width, t.height); return t.toDataURL('image/jpeg', .72);
   }
-  function fileName() {
+  function fileName(kind, ext) {
     const d = new Date(), p = n => String(n).padStart(2, '0');
-    return `photobooth_${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}-${p(d.getMinutes())}-${p(d.getSeconds())}_${tpl().id}.jpg`;
+    return `${kind === 'boomerang' ? 'boomerang' : kind === 'ucapan' ? 'ucapan' : 'photobooth'}_${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}-${p(d.getMinutes())}-${p(d.getSeconds())}${kind === 'foto' ? '_' + tpl().id : ''}.${ext || 'jpg'}`;
   }
+  async function finishRecord(rec) {
+    await idbPut(rec);
+    openResult(rec, true);
+    broadcast({ t: 'photo', id: rec.id, thumb: rec.thumb, url: '', kind: rec.kind });
+    refreshPill();
+    if (S.scriptUrl) uploadOne(rec);
+  }
+  const newId = () => Date.now() + '-' + Math.random().toString(36).slice(2, 7);
 
-  let busy = false;
-  async function shoot() {
+  let busy = false, recState = null;
+  function shoot() {
+    if (recState) return recState.stop();
+    if (S.mode === 'boomerang') return shootBoomerang();
+    if (S.mode === 'ucapan') return shootUcapan();
+    return shootPhoto();
+  }
+  async function shootPhoto() {
     if (busy) return;
     if (!stream) { toast('Kamera belum aktif'); return; }
     busy = true; document.body.classList.add('shooting'); broadcastState();
@@ -674,21 +808,93 @@ function initBooth() {
         if (n > 1 || pose) info(n > 1 ? `Foto ${i + 1} dari ${n}` : '', pose);
         if (pose) await sleep(1300);
         await countdown(i === 0 ? S.countdown : Math.min(S.countdown, 3));
-        flash(); shutterSound(); frames.push(grab());
+        flash(); shutterSound(); frames.push(await grab());
         if (i < n - 1) await sleep(700);
       }
       info('');
       confetti();
       const canvas = await PB.compose(t, frames, S);
-      const rec = { id: Date.now() + '-' + Math.random().toString(36).slice(2, 7), name: fileName(), data: canvas.toDataURL('image/jpeg', .92), thumb: thumbOf(canvas), status: 'pending', url: '', created: Date.now() };
-      await idbPut(rec);
-      openResult(rec, true);
-      broadcast({ t: 'photo', id: rec.id, thumb: rec.thumb, url: '' });
-      refreshPill();
-      if (S.scriptUrl) uploadOne(rec);
+      await finishRecord({ id: newId(), kind: 'foto', mime: 'image/jpeg', name: fileName('foto', 'jpg'), data: canvas.toDataURL('image/jpeg', .92), thumb: thumbOf(canvas), status: 'pending', url: '', created: Date.now() });
     } catch (e) { toast('Gagal mengambil foto: ' + (e.message || e)); }
     finally { info(''); busy = false; document.body.classList.remove('shooting'); broadcastState(); }
   }
+  /* ---- Boomerang ---- */
+  const MOVES = ['Lambaikan tangan! 👋', 'Lompat bareng! 🦘', 'Tos! 🙌', 'Lempar confetti khayalan! 🎉', 'Goyang kepala! 🤪', 'Kiss bye! 😘'];
+  async function shootBoomerang() {
+    if (busy) return;
+    if (!stream) return toast('Kamera belum aktif');
+    if (!window.MediaRecorder) return toast('Browser ini belum mendukung rekam video. Pakai Chrome atau Safari terbaru.');
+    busy = true; document.body.classList.add('shooting'); broadcastState();
+    try {
+      if (S.prompts) { info('', MOVES[Math.floor(Math.random() * MOVES.length)]); await sleep(1300); }
+      await countdown(S.countdown);
+      info('Merekam… terus bergerak!');
+      await PB.loadFonts();
+      const W = 720, H = 900, frames = [];
+      for (let i = 0; i < 18; i++) { const t0 = performance.now(); frames.push(renderFrame(W, H)); await sleep(Math.max(0, 80 - (performance.now() - t0))); }
+      shutterSound(); info('Membuat boomerang… ✨');
+      const blob = await encodeLoop(frames, W, H, 24, 3);
+      if (!blob.size) throw new Error('rekaman kosong');
+      info(''); confetti();
+      await finishRecord({ id: newId(), kind: 'boomerang', mime: blob.type, name: fileName('boomerang', extOf(blob.type)), data: await blobToData(blob), thumb: thumbOf(frames[0]), status: 'pending', url: '', created: Date.now() });
+    } catch (e) { toast('Gagal membuat boomerang: ' + (e.message || e)); }
+    finally { info(''); busy = false; document.body.classList.remove('shooting'); broadcastState(); }
+  }
+  /* ---- Video ucapan ---- */
+  async function shootUcapan() {
+    if (busy) return;
+    if (!stream) return toast('Kamera belum aktif');
+    if (!window.MediaRecorder) return toast('Browser ini belum mendukung rekam video. Pakai Chrome atau Safari terbaru.');
+    busy = true; document.body.classList.add('shooting'); broadcastState();
+    let mic = null, running = true, timer = null;
+    try {
+      try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+      catch (e) { toast('Mikrofon tidak diizinkan — video direkam tanpa suara', 4500); }
+      info('', 'Sampaikan ucapan untuk keluarga! 💌'); await sleep(1500);
+      await countdown(S.countdown); info('');
+      await PB.loadFonts();
+      const vw = video.videoWidth, vh = video.videoHeight, sc = Math.min(1, 1280 / Math.max(vw, vh));
+      const W = Math.round(vw * sc / 2) * 2, H = Math.round(vh * sc / 2) * 2, c = mk(W, H), x = c.getContext('2d'), mir = isFront() && S.mirror;
+      const lower = () => {
+        const g = x.createLinearGradient(0, H * .74, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.65)'); x.fillStyle = g; x.fillRect(0, H * .74, W, H * .26);
+        x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillStyle = '#f2b45a'; x.fillRect(W * .05, H * .855, W * .006, H * .09);
+        x.fillStyle = '#fff'; x.font = `700 ${Math.round(H * .065)}px Caveat, cursive`; x.fillText('Ucapan untuk ' + S.title, W * .07, H * .875, W * .88);
+        x.font = `600 ${Math.round(H * .026)}px Inter, sans-serif`; x.globalAlpha = .85; x.fillText((S.subtitle || '').toUpperCase(), W * .07, H * .93, W * .88); x.globalAlpha = 1;
+      };
+      let thumb = null;
+      const draw = () => { if (!running) return; x.save(); if (mir) { x.translate(W, 0); x.scale(-1, 1); } x.drawImage(video, 0, 0, W, H); x.restore(); lower(); requestAnimationFrame(draw); };
+      draw();
+      const vs = c.captureStream(30); mic?.getAudioTracks().forEach(t => vs.addTrack(t));
+      const mime = pickMime(!!mic);
+      const mr = new MediaRecorder(vs, Object.assign({ videoBitsPerSecond: 2.5e6, audioBitsPerSecond: 128000 }, mime ? { mimeType: mime } : {}));
+      const chunks = []; mr.ondataavailable = e => e.data.size && chunks.push(e.data);
+      const done = new Promise(r => mr.onstop = r);
+      const limit = S.msgSeconds || 15, t0 = Date.now();
+      recState = { stop: () => { if (mr.state !== 'inactive') mr.stop(); } };
+      document.body.classList.remove('shooting'); document.body.classList.add('recording', 'shooting');
+      broadcastState(); broadcast({ t: 'info', text: 'Merekam ucapan… tekan tombol untuk selesai' });
+      mr.start(500);
+      timer = setInterval(() => {
+        const sec = (Date.now() - t0) / 1000;
+        $('#recTime').textContent = `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+        $('#recProg').style.width = Math.min(100, sec / limit * 100) + '%';
+        if (!thumb && sec > 1) thumb = thumbOf(c);
+        if (sec >= limit) recState.stop();
+      }, 200);
+      await done;
+      clearInterval(timer); running = false;
+      const blob = new Blob(chunks, { type: (mr.mimeType || mime || 'video/webm').split(';')[0] });
+      if (!blob.size) throw new Error('rekaman kosong');
+      document.body.classList.remove('recording'); confetti();
+      await finishRecord({ id: newId(), kind: 'ucapan', mime: blob.type, name: fileName('ucapan', extOf(blob.type)), data: await blobToData(blob), thumb: thumb || thumbOf(c), status: 'pending', url: '', created: Date.now() });
+    } catch (e) { toast('Gagal merekam ucapan: ' + (e.message || e)); }
+    finally {
+      clearInterval(timer); running = false; recState = null; mic?.getTracks().forEach(t => t.stop());
+      $('#recTime').textContent = '0:00'; $('#recProg').style.width = '0';
+      info(''); busy = false; document.body.classList.remove('shooting', 'recording'); broadcastState();
+    }
+  }
+  $('#recStop').onclick = () => recState?.stop();
   $('#shoot').onclick = e => { e.currentTarget.blur(); shoot(); };
 
   /* ---- unggah ke Google Drive ---- */
@@ -698,13 +904,13 @@ function initBooth() {
     inflight.add(rec.id);
     if (current?.id === rec.id) setUp('warn', 'Mengunggah ke Google Drive…');
     try {
-      const res = await fetch(S.scriptUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ secret: S.secret, filename: rec.name, image: rec.data, share: S.share }) });
+      const res = await fetch(S.scriptUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ secret: S.secret, filename: rec.name, image: rec.data, mime: rec.mime || 'image/jpeg', share: S.share }) });
       const j = await res.json(); if (!j.ok) throw new Error(j.error || 'ditolak server');
       if (j.folderId !== LOCKED_FOLDER_ID) throw new Error('Script tidak menyimpan ke folder resmi. Pakai Code.gs terbaru.');
       if (deleted.has(rec.id)) { delQueue.push(j.id); saveDel(); processDeletes(); return; }
       rec.status = 'uploaded'; rec.url = j.url || ''; rec.driveId = j.id || ''; rec.error = ''; await idbPut(rec);
       if (current?.id === rec.id) { current = rec; showUploaded(rec); }
-      broadcast({ t: 'photo', id: rec.id, thumb: rec.thumb, url: S.share ? rec.url : '' });
+      broadcast({ t: 'photo', id: rec.id, thumb: rec.thumb, url: S.share ? rec.url : '', kind: rec.kind });
     } catch (e) {
       rec.error = String(e.message || e); if (deleted.has(rec.id)) return; await idbPut(rec);
       if (current?.id === rec.id) setUp('err', /unauthorized/i.test(rec.error) ? 'Kata kunci salah. Cek Pengaturan.' : 'Belum terunggah (cek internet). Foto aman di perangkat & akan dicoba lagi otomatis.');
@@ -750,7 +956,8 @@ function initBooth() {
   $('#delBtn').onclick = async () => {
     if (!current) return; const r = current; clearInterval(autoTimer); $('#autoT').textContent = '';
     const inDrive = !!driveIdOf(r);
-    if (!await confirmBox('Hapus foto ini?', 'Foto akan dihapus dari perangkat ini.' + delNote(inDrive), 'Hapus foto')) return;
+    const kn = kindName(r);
+    if (!await confirmBox(`Hapus ${kn} ini?`, `${kn[0].toUpperCase() + kn.slice(1)} akan dihapus dari perangkat ini.` + delNote(inDrive), 'Hapus')) return;
     await deletePhotos([r]); closeResult(); toast('Foto dihapus');
   };
   let queueRunning = false;
@@ -772,31 +979,67 @@ function initBooth() {
 
   /* ---- dialog hasil ---- */
   let current = null, autoTimer = null;
-  function setUp(kind, text) { $('#upDot').className = 'dot ' + kind; $('#upText').textContent = text; }
+  function setUp(kind, text) { $('#upDot').className = 'dot ' + kind; $('#upText').textContent = text; updateWA(); }
   function showUploaded(rec) {
     setUp('ok', 'Tersimpan di Google Drive');
-    if (S.share && rec.url) { qrInto($('#qr'), rec.url); $('#qrHint').style.display = 'block'; }
+    if (S.share && rec.url) { qrInto($('#qr'), rec.url); $('#qrHint').style.display = 'block'; $('#qrHint').textContent = `Scan pakai HP untuk menyimpan ${kindName(rec)}-nya`; }
+    updateWA();
   }
+  /* ---- kirim ke WhatsApp ---- */
+  function updateWA() {
+    const ok = !!(current && current.url && S.share), btn = $('#waBtn');
+    btn.disabled = !ok;
+    $('#waHint').textContent = !S.scriptUrl ? 'Hubungkan Google Drive dulu agar ada link yang bisa dikirim.'
+      : !S.share ? 'Aktifkan "Buat link berbagi" di Pengaturan.'
+      : current && !current.url ? 'Tunggu sampai tersimpan di Drive…' : 'WhatsApp akan terbuka, lalu tekan Kirim.';
+  }
+  function waNumber(v) {
+    let d = (v || '').replace(/\D/g, '');
+    if (d.startsWith('0')) d = '62' + d.slice(1); else if (d.startsWith('8')) d = '62' + d;
+    return d.length >= 10 && d.length <= 15 ? d : '';
+  }
+  function sendWA() {
+    if (!current?.url) return;
+    const num = waNumber($('#waNum').value);
+    if (!num) { toast('Nomor WhatsApp belum benar. Contoh: 0812 3456 7890'); $('#waNum').focus(); return; }
+    const msg = `Halo! 👋 Ini ${kindName(current)} kamu dari Photobooth "${S.title}" 📸\n\n${current.url}\n\nBuka link-nya untuk melihat & menyimpan. Terima kasih sudah datang! 💛`;
+    window.open('https://wa.me/' + num + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+    $('#waNum').value = ''; toast('WhatsApp terbuka — tekan Kirim di WhatsApp');
+  }
+  $('#waBtn').onclick = sendWA;
+  $('#waNum').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); sendWA(); } });
+  $('#waNum').addEventListener('focus', () => { clearInterval(autoTimer); $('#autoT').textContent = ''; });
   function openResult(rec, fresh) {
-    current = rec; const ri = $('#resultImg'); ri.src = rec.data; ri.classList.remove('develop'); if (fresh) { void ri.offsetWidth; ri.classList.add('develop'); }
+    current = rec; const ri = $('#resultImg'), rv = $('#resultVid'), vid = isVideo(rec);
+    ri.style.display = vid ? 'none' : ''; rv.style.display = vid ? 'block' : 'none';
+    ri.classList.remove('develop');
+    if (vid) {
+      rv.src = rec.data; rv.loop = rec.kind === 'boomerang'; rv.controls = rec.kind === 'ucapan'; rv.muted = rec.kind === 'boomerang';
+      rv.play().catch(() => { rv.muted = true; rv.play().catch(() => {}); });
+    } else { rv.removeAttribute('src'); ri.src = rec.data; if (fresh) { void ri.offsetWidth; ri.classList.add('develop'); } }
+    document.querySelector('#resultDlg h2').textContent = rec.kind === 'boomerang' ? 'Keren banget!' : rec.kind === 'ucapan' ? 'Terima kasih ucapannya!' : 'Cantiknya!';
+    $('#delBtn').textContent = `Hapus ${kindName(rec)}`;
+    $('#againBtn').innerHTML = (rec.kind === 'boomerang' ? 'Boomerang lagi' : rec.kind === 'ucapan' ? 'Rekam lagi' : 'Foto lagi') + ' <span id="autoT"></span>';
+    $('#waNum').value = '';
     $('#qr').innerHTML = ''; $('#qr').style.display = 'none'; $('#qrHint').style.display = 'none';
     if (rec.status === 'uploaded') showUploaded(rec);
     else if (!S.scriptUrl) setUp('', 'Tersimpan di perangkat ini. Atur Google Drive di Pengaturan untuk unggah otomatis.');
     else setUp('warn', 'Mengunggah ke Google Drive…');
     const dlg = $('#resultDlg'); if (!dlg.open) dlg.showModal();
     clearInterval(autoTimer); $('#autoT').textContent = '';
-    if (fresh && S.autoClose > 0) {
+    updateWA();
+    if (fresh && S.autoClose > 0 && rec.kind !== 'ucapan') {
       let left = S.autoClose; $('#autoT').textContent = `(${left})`;
       autoTimer = setInterval(() => { left--; $('#autoT').textContent = `(${left})`; if (left <= 0) closeResult(); }, 1000);
     }
   }
   function closeResult() { clearInterval(autoTimer); $('#autoT').textContent = ''; current = null; const d = $('#resultDlg'); if (d.open) d.close(); }
-  $('#resultDlg').addEventListener('close', () => { clearInterval(autoTimer); current = null; });
+  $('#resultDlg').addEventListener('close', () => { clearInterval(autoTimer); current = null; const rv = $('#resultVid'); rv.pause(); rv.removeAttribute('src'); rv.load(); });
   $('#againBtn').onclick = closeResult;
   $('#dlBtn').onclick = () => current && saveOrShare(current);
   async function saveOrShare(rec) {
     try {
-      const blob = await (await fetch(rec.data)).blob(), file = new File([blob], rec.name, { type: 'image/jpeg' });
+      const blob = await (await fetch(rec.data)).blob(), file = new File([blob], rec.name, { type: rec.mime || 'image/jpeg' });
       if (navigator.canShare?.({ files: [file] }) && /mobile|android|iphone|ipad/i.test(navigator.userAgent)) { await navigator.share({ files: [file], title: S.title }); return; }
     } catch (e) { if (e.name === 'AbortError') return; }
     download(rec);
@@ -817,7 +1060,7 @@ function initBooth() {
     if (!all.length) g.innerHTML = '<div class="empty" style="grid-column:1/-1">Belum ada foto.</div>';
     all.forEach(r => {
       const b = document.createElement('button'); b.className = 'tile'; b.title = r.name;
-      b.innerHTML = `<img alt="" src="${r.thumb || r.data}"><span class="dot ${r.status === 'uploaded' ? 'ok' : 'warn'}"></span><span class="chk">✓</span>`;
+      b.innerHTML = `<img alt="" src="${r.thumb || r.data}"><span class="dot ${r.status === 'uploaded' ? 'ok' : 'warn'}"></span><span class="chk">✓</span>${isVideo(r) ? '<span class="vbadge">▶</span>' : ''}`;
       if (selected.has(r.id)) b.classList.add('sel');
       b.onclick = () => {
         if (selMode) { selected.has(r.id) ? selected.delete(r.id) : selected.add(r.id); b.classList.toggle('sel', selected.has(r.id)); updateSel(); }
@@ -865,7 +1108,7 @@ function initBooth() {
     });
   }
   function sendState(conn) {
-    try { conn.send({ t: 'state', busy, tpl: S.template, filter: S.filter, effect: S.effect, title: S.title, templates: PB.templates.map(t => ({ id: t.id, name: t.name, shots: t.shots })), filters: Object.entries(FILTERS).map(([id, v]) => ({ id, name: v.label })), effects: Object.entries(EFFECTS).map(([id, v]) => ({ id, name: v.label })) }); } catch (e) {}
+    try { conn.send({ t: 'state', busy, recording: !!recState, mode: S.mode, modes: Object.entries(MODES).map(([id, v]) => ({ id, name: v.label })), sticker: S.sticker, stickers: Object.entries(STK).map(([id, name]) => ({ id, name })), tpl: S.template, filter: S.filter, effect: S.effect, title: S.title, templates: PB.templates.map(t => ({ id: t.id, name: t.name, shots: t.shots })), filters: Object.entries(FILTERS).map(([id, v]) => ({ id, name: v.label })), effects: Object.entries(EFFECTS).map(([id, v]) => ({ id, name: v.label })) }); } catch (e) {}
   }
   function broadcast(msg) { conns.forEach(c => { try { c.open && c.send(msg); } catch (e) {} }); }
   function broadcastState() { conns.forEach(sendState); }
@@ -873,10 +1116,12 @@ function initBooth() {
     if (!d || typeof d !== 'object') return;
     if (d.t === 'hello') return sendState(conn);
     if (d.t === 'tpl') return setTemplate(d.id);
-    if (d.t === 'look') return setLook(d.key === 'effect' ? 'effect' : 'filter', d.id);
+    if (d.t === 'mode') return setMode(d.id);
+    if (d.t === 'look') return setLook(['effect', 'sticker'].includes(d.key) ? d.key : 'filter', d.id);
     if (d.t === 'shoot') {
       const other = document.querySelector('dialog[open]:not(#resultDlg)');
       if (other) { try { conn.send({ t: 'info', text: 'Photobooth sedang dibuka pengaturannya, coba sebentar lagi' }); } catch (e) {} return; }
+      if (recState) return recState.stop();
       if (d.tpl) setTemplate(d.tpl);
       closeResult(); shoot();
     }
@@ -984,6 +1229,7 @@ function initBooth() {
     refreshPill();
     await startCamera();
     keepAwake(); startPeer(); processQueue(); processDeletes();
+    if (S.sticker !== 'none') ensureStickers();
     if (!S.scriptUrl) setTimeout(() => toast('Tips: buka Pengaturan (ikon gir) untuk menghubungkan Google Drive', 5000), 1500);
   })();
 }
@@ -1021,7 +1267,8 @@ function initRemote() {
   function onData(d) {
     if (!d) return;
     if (d.t === 'state') {
-      state = d; $('#rShoot').disabled = d.busy;
+      state = d; $('#rShoot').disabled = d.busy && !d.recording;
+      $('#rShoot').title = d.recording ? 'Selesai merekam' : 'Ambil';
       chosen = d.tpl;
       const box = $('#rTpl'); box.innerHTML = '';
       d.templates.forEach(t => {
@@ -1029,7 +1276,10 @@ function initRemote() {
         b.setAttribute('aria-pressed', t.id === d.tpl);
         b.onclick = () => { chosen = t.id; conn.send({ t: 'tpl', id: t.id }); }; box.appendChild(b);
       });
-      [['#rFilter', d.filters, 'filter', d.filter, 'Filter'], ['#rEffect', d.effects, 'effect', d.effect, 'Efek']].forEach(([sel, list, key, cur, label]) => {
+      const mb = $('#rMode'); mb.innerHTML = '<span class="glabel">Mode</span>';
+      (d.modes || []).forEach(m => { const b = document.createElement('button'); b.className = 'chip'; b.textContent = m.name; b.setAttribute('aria-pressed', m.id === d.mode); b.onclick = () => conn.send({ t: 'mode', id: m.id }); mb.appendChild(b); });
+      $('#rTpl').style.display = d.mode === 'foto' || !d.mode ? '' : 'none';
+      [['#rFilter', d.filters, 'filter', d.filter, 'Filter'], ['#rEffect', d.effects, 'effect', d.effect, 'Efek'], ['#rSticker', d.stickers, 'sticker', d.sticker, 'Stiker']].forEach(([sel, list, key, cur, label]) => {
         const el = $(sel); el.innerHTML = `<span class="glabel">${label}</span>`;
         (list || []).forEach(f => { const b = document.createElement('button'); b.className = 'chip'; b.textContent = f.name; b.setAttribute('aria-pressed', f.id === cur);
           b.onclick = () => conn.send({ t: 'look', key, id: f.id }); el.appendChild(b); });
@@ -1042,7 +1292,13 @@ function initRemote() {
     else if (d.t === 'photo') {
       latest = d; msg(''); const im = $('#rThumb'); im.src = d.thumb; im.style.display = 'block';
       const l = $('#rLinks'); l.innerHTML = '';
-      if (d.url) { const a = document.createElement('a'); a.className = 'btn primary'; a.href = d.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Buka & simpan foto ini'; l.appendChild(a); }
+      if (d.url) {
+        const what = d.kind === 'boomerang' ? 'boomerang' : d.kind === 'ucapan' ? 'video' : 'foto';
+        const a = document.createElement('a'); a.className = 'btn primary'; a.href = d.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = `Buka & simpan ${what} ini`; l.appendChild(a);
+        const sh = document.createElement('button'); sh.className = 'btn'; sh.style.background = '#25d366'; sh.style.color = '#06240f'; sh.style.borderColor = '#25d366'; sh.textContent = 'Bagikan ke WhatsApp';
+        sh.onclick = async () => { const text = `Lihat ${what} dari photobooth! 📸 ${d.url}`; try { if (navigator.share) { await navigator.share({ text, url: d.url }); return; } } catch (e) { if (e.name === 'AbortError') return; } window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener'); };
+        l.appendChild(sh);
+      }
     }
   }
   $('#rShoot').onclick = () => {
@@ -1070,17 +1326,20 @@ function initGallery() {
       if (!j.ok) throw new Error(j.error);
       const fresh = j.files.filter(f => !seen.has(f.id));
       fresh.reverse().forEach(f => {   // terbaru di atas
-        const b = document.createElement('button'); if (seen.size) b.className = 'new';
+        const vid = /^video\//.test(f.mime || ''), b = document.createElement('button');
+        b.className = (seen.size ? 'new ' : '') + (vid ? 'vtile' : '');
         b.innerHTML = `<img loading="lazy" alt="" src="${thumb(f.id, 800)}">`;
-        b.onclick = () => openLB(items.findIndex(x => x.id === f.id));
+        if (vid) b.querySelector('img').onerror = function () { this.replaceWith(Object.assign(document.createElement('div'), { style: 'aspect-ratio:4/5;background:linear-gradient(135deg,#3a2a20,#1f1a17)' })); };
+        b.onclick = () => vid ? window.open(`https://drive.google.com/file/d/${f.id}/view`, '_blank', 'noopener') : openLB(items.findIndex(x => x.id === f.id));
         grid.prepend(b); seen.set(f.id, b);
       });
       const ids = new Set(j.files.map(f => f.id));
       for (const [id, el] of seen) if (!ids.has(id)) { el.remove(); seen.delete(id); }
-      items = j.files;
-      $('#gEmpty').style.display = items.length ? 'none' : 'block';
+      items = j.files.filter(f => !/^video\//.test(f.mime || ''));
+      $('#gEmpty').style.display = j.files.length ? 'none' : 'block';
       $('#gEmpty').textContent = 'Belum ada foto. Foto baru akan muncul di sini otomatis.';
-      $('#gCount').textContent = `${items.length} foto`;
+      const nv = j.files.length - items.length;
+      $('#gCount').textContent = `${items.length} foto` + (nv ? ` · ${nv} video` : '');
     } catch (e) { if (!items.length) $('#gEmpty').textContent = 'Galeri belum bisa dimuat (' + (e.message || 'cek internet') + '). Mencoba lagi…'; }
   }
   function openLB(i) {
