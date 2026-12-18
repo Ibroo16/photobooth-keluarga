@@ -123,6 +123,8 @@
   .field label{font-size:13px;color:var(--muted);font-weight:600}
   .field input,.field select{background:#151210;border:1px solid var(--line);color:var(--text);padding:10px 12px;border-radius:10px;font:inherit;font-size:16px}
   .check{display:flex;gap:10px;align-items:center;font-size:14px}
+  .datepv{font-size:13px;color:var(--muted);margin-top:-6px}.datepv b{color:var(--text);font-weight:600}
+  .field input[type=date]{color-scheme:dark;min-height:44px}
   .section{grid-column:1/-1;font-family:Fraunces,Georgia,serif;font-size:17px;border-top:1px solid var(--line);padding-top:14px;margin-top:4px}
   .note{grid-column:1/-1;font-size:13px;color:var(--muted);line-height:1.5;margin:0}
   .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
@@ -588,7 +590,11 @@
   <div class="dlg-body">
     <form class="settings" id="settingsForm" onsubmit="return false">
       <div class="field full"><label>Judul di bingkai foto</label><input type="text" name="title"></div>
-      <div class="field full"><label>Keterangan / tanggal</label><input type="text" name="subtitle"></div>
+      <div class="field"><label>Tanggal di foto</label><select name="dateMode"><option value="auto">Otomatis (hari ini)</option><option value="manual">Manual (pilih tanggal)</option><option value="off">Tanpa tanggal</option></select></div>
+      <div class="field" id="dateManualF"><label>Pilih tanggal</label><input type="date" name="dateManual"></div>
+      <div class="field" id="dateFmtF"><label>Format tanggal</label><select name="dateFmt"><option value="long">18 Desember 2026</option><option value="day">Jumat, 18 Desember 2026</option><option value="short">18/12/2026</option><option value="dot">18 · 12 · 2026</option></select></div>
+      <div class="field"><label>Keterangan tambahan (opsional)</label><input type="text" name="note" maxlength="50" placeholder="mis. Rumah Eyang, Yogyakarta"></div>
+      <div class="field full"><div class="datepv" id="datePv"></div></div>
       <div class="field"><label>Hitung mundur (detik)</label><input type="number" name="countdown" min="1" max="10"></div>
       <div class="field"><label>Tutup hasil otomatis (detik, 0 = tidak)</label><input type="number" name="autoClose" min="0" max="120"></div>
       <div class="field"><label>Durasi video ucapan (detik)</label><input type="number" name="msgSeconds" min="5" max="60"></div>
@@ -757,7 +763,7 @@ initBooth();
    ====================================================================== */
 function initBooth() {
   const DEFAULTS = {
-    title: 'Kumpul Keluarga Besar', subtitle: '17 Desember 2026',
+    title: 'Kumpul Keluarga Besar', subtitle: '', note: '', dateMode: 'auto', dateManual: '', dateFmt: 'long',
     countdown: 3, autoClose: 20, mirror: true, sound: true,
     wm: false, wmText: '', wmPos: 'br',
     template: 'klasik', filter: 'none', effect: 'none', cameraId: '', facing: 'user', prompts: true, confetti: true, hideLooks: false, mode: 'foto', sticker: 'none', glowFace: false, noseSlim: false, slimFace: false, bigEyes: false, lipTint: false, blush: false, msgSeconds: 15, clearName: true,
@@ -766,6 +772,29 @@ function initBooth() {
   let S = { ...DEFAULTS };
   try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('pb-settings') || '{}') }; } catch (e) {}
   if (!S.scriptUrl) S.scriptUrl = DEFAULT_SCRIPT_URL;
+  /* ---- tanggal otomatis / manual ---- */
+  const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'], HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+  const pad2 = n => String(n).padStart(2, '0');
+  const isoOf = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+  function fmtDate(d, f) {
+    if (f === 'short') return `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}/${d.getFullYear()}`;
+    if (f === 'dot') return `${pad2(d.getDate())} · ${pad2(d.getMonth() + 1)} · ${d.getFullYear()}`;
+    const t = `${d.getDate()} ${BULAN[d.getMonth()]} ${d.getFullYear()}`;
+    return f === 'day' ? `${HARI[d.getDay()]}, ${t}` : t;
+  }
+  function dateOf(o) {
+    if (o.dateMode === 'off') return null;
+    if (o.dateMode === 'manual' && /^\d{4}-\d{2}-\d{2}$/.test(o.dateManual || '')) { const [y, m, dd] = o.dateManual.split('-').map(Number); return new Date(y, m - 1, dd); }
+    return new Date();
+  }
+  function composeSub(o) { const d = dateOf(o); return [o.note, d ? fmtDate(d, o.dateFmt) : ''].filter(Boolean).join('  ·  '); }
+  if (!('dateMode' in JSON.parse(localStorage.getItem('pb-settings') || '{}'))) {   // pindahan dari kolom "Keterangan / tanggal" lama
+    const old = String(S.subtitle || '').trim(), m = old.match(/^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})$/), bi = m ? BULAN.findIndex(b => b.toLowerCase() === m[2].toLowerCase()) : -1;
+    if (!old || bi >= 0) { S.dateMode = 'auto'; S.note = ''; if (bi >= 0) S.dateManual = `${m[3]}-${pad2(bi + 1)}-${pad2(+m[1])}`; }
+    else { S.dateMode = 'off'; S.note = old; }
+  }
+  if (!S.dateManual) S.dateManual = isoOf(new Date());
+  S.subtitle = composeSub(S);
   const saveS = () => { try { localStorage.setItem('pb-settings', JSON.stringify(S)); } catch (e) {} };
 
   // (QR "Photobooth di HP" dihapus: kata kunci tidak lagi dibagikan lewat QR)
@@ -784,7 +813,8 @@ function initBooth() {
   /* ---- nama tamu ---- */
   let guest = '';
   const cleanName = v => String(v || '').replace(/\s+/g, ' ').trim().slice(0, 40);
-  const subWithName = () => guest ? (S.subtitle ? `${guest}  ·  ${S.subtitle}` : guest) : S.subtitle;
+  const curSub = () => (S.dateMode === 'auto' ? (S.subtitle = composeSub(S)) : S.subtitle);   // tanggal otomatis selalu segar saat memotret
+  const subWithName = () => { const sub = curSub(); return guest ? (sub ? `${guest}  ·  ${sub}` : guest) : sub; };
   const withName = () => Object.assign({}, S, { subtitle: subWithName(), guest, baseSubtitle: S.subtitle });
   function setGuest(v, fromRemote) {
     guest = cleanName(v);
@@ -1498,8 +1528,20 @@ function initBooth() {
   $('#settingsBtn').onclick = () => { paintWmLogo();
     for (const el of form.elements) { if (!el.name || !(el.name in S)) continue; if (el.type === 'checkbox') el.checked = !!S[el.name]; else el.value = S[el.name]; }
     $('#testOut').textContent = ''; $('#folderLink').href = FOLDER_URL; $('#folderIdTxt').textContent = 'ID ' + LOCKED_FOLDER_ID.slice(0, 8) + '…';
-    listCameras(); $('#settingsDlg').showModal();
+    paintDate(); listCameras(); $('#settingsDlg').showModal();
   };
+  function paintDate() {
+    const f = form.elements, o = { dateMode: f.dateMode.value, dateManual: f.dateManual.value, dateFmt: f.dateFmt.value, note: f.note.value.trim() };
+    $('#dateManualF').style.display = o.dateMode === 'manual' ? '' : 'none';
+    $('#dateFmtF').style.display = o.dateMode === 'off' ? 'none' : '';
+    const t = composeSub(o);
+    $('#datePv').innerHTML = t ? 'Tercetak di foto: <b></b>' + (o.dateMode === 'auto' ? ' · ganti sendiri tiap hari' : '') : 'Tidak ada tanggal / keterangan di foto';
+    const b = $('#datePv b'); if (b) b.textContent = t;
+  }
+  ['dateMode', 'dateManual', 'dateFmt', 'note'].forEach(n => form.elements[n].addEventListener('input', paintDate));
+  form.elements.dateMode.addEventListener('change', () => { if (form.elements.dateMode.value === 'manual' && !form.elements.dateManual.value) form.elements.dateManual.value = isoOf(new Date()); paintDate(); });
+  // mode otomatis: kalau acara lewat tengah malam, tanggal di bingkai ikut berganti
+  setInterval(() => { if (S.dateMode !== 'auto') return; const t = composeSub(S); if (t !== S.subtitle) { S.subtitle = t; saveS(); applyLook(); buildRail(); broadcastState(); } }, 30000);
   async function checkScript(url, secret) {
     try {
       const q = url + (url.includes('?') ? '&' : '?');
@@ -1529,6 +1571,7 @@ function initBooth() {
       else if (el.type === 'number') S[el.name] = Math.max(+el.min || 0, Math.min(+el.max || 999, parseInt(el.value || '0', 10)));
       else S[el.name] = el.value.trim();
     }
+    S.subtitle = composeSub(S);
     saveS(); applyLook(); $('#settingsDlg').close(); refreshPill(); broadcastState();
     if (S.cameraId !== old.cam) startCamera();
     if (S.title !== old.title || S.subtitle !== old.sub) buildRail();
