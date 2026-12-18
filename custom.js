@@ -96,8 +96,99 @@
     x.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, dx, dy, dw, dh);
   }
 
+  /* ---------- desain dari gambar (Gemini, Canva, dll.) ----------
+   * Kotak foto dikenali otomatis: area PUTIH (atau transparan) yang tertutup & cukup besar.
+   * Bagian putih itu dibuat tembus pandang; hiasan yang menjorok ke dalam kotak tetap di atas foto. */
+  const isWhite = (r, g, b, a) => a < 40 || (Math.min(r, g, b) >= 226 && Math.max(r, g, b) - Math.min(r, g, b) <= 26);
+  function fileToImg(file) {
+    return new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Gambar tidak bisa dibaca')); i.src = fr.result; }; fr.onerror = () => rej(fr.error); fr.readAsDataURL(file); });
+  }
+  function analyzeDesign(img) {
+    // 1) simpan desain (maks 2000 px, latar putih agar bagian transparan ikut terbaca sebagai kotak)
+    const sc = Math.min(1, 2000 / Math.max(img.width, img.height)), W = Math.round(img.width * sc), H = Math.round(img.height * sc);
+    const full = document.createElement('canvas'); full.width = W; full.height = H; const fx = full.getContext('2d');
+    fx.fillStyle = '#fff'; fx.fillRect(0, 0, W, H); fx.drawImage(img, 0, 0, W, H);
+    // 2) cari kotak di versi kecil
+    const as = Math.min(1, 480 / Math.max(W, H)), aw = Math.round(W * as), ah = Math.round(H * as);
+    const a = document.createElement('canvas'); a.width = aw; a.height = ah; const ax = a.getContext('2d', { willReadFrequently: true }); ax.drawImage(full, 0, 0, aw, ah);
+    const d = ax.getImageData(0, 0, aw, ah).data, m = new Uint8Array(aw * ah), lab = new Int32Array(aw * ah);
+    for (let i = 0; i < aw * ah; i++) m[i] = isWhite(d[i * 4], d[i * 4 + 1], d[i * 4 + 2], d[i * 4 + 3]) ? 1 : 0;
+    const comps = [], q = new Int32Array(aw * ah);
+    for (let s0 = 0; s0 < aw * ah; s0++) {
+      if (!m[s0] || lab[s0]) continue;
+      let qh = 0, qt = 0, x0 = aw, y0 = ah, x1 = 0, y1 = 0, area = 0, edge = false; const id = comps.length + 1;
+      q[qt++] = s0; lab[s0] = id;
+      while (qh < qt) {
+        const p = q[qh++], x = p % aw, y = (p / aw) | 0; area++;
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        if (x === 0 || y === 0 || x === aw - 1 || y === ah - 1) edge = true;
+        if (x > 0 && m[p - 1] && !lab[p - 1]) { lab[p - 1] = id; q[qt++] = p - 1; }
+        if (x < aw - 1 && m[p + 1] && !lab[p + 1]) { lab[p + 1] = id; q[qt++] = p + 1; }
+        if (y > 0 && m[p - aw] && !lab[p - aw]) { lab[p - aw] = id; q[qt++] = p - aw; }
+        if (y < ah - 1 && m[p + aw] && !lab[p + aw]) { lab[p + aw] = id; q[qt++] = p + aw; }
+      }
+      comps.push({ x0, y0, x1, y1, area, edge });
+    }
+    const minA = aw * ah * .012;
+    let slots = comps.filter(c => {
+      const bw = c.x1 - c.x0 + 1, bh = c.y1 - c.y0 + 1, fill = c.area / (bw * bh);
+      return !c.edge && c.area >= minA && bw >= aw * .1 && bh >= ah * .07 && fill >= .72 && bw / bh < 4 && bh / bw < 4;
+    }).map(c => {
+      const pad = 2 / as;   // sedikit melebar ke bawah bingkai agar tidak ada celah
+      return { x: Math.max(0, Math.round(c.x0 / as - pad)), y: Math.max(0, Math.round(c.y0 / as - pad)), w: Math.round((c.x1 - c.x0 + 1) / as + pad * 2), h: Math.round((c.y1 - c.y0 + 1) / as + pad * 2) };
+    });
+    // urutan: baris demi baris, kiri ke kanan
+    slots.sort((p, q2) => (p.y + p.h / 2) - (q2.y + q2.h / 2));
+    const rows = []; slots.forEach(sl => { const cy = sl.y + sl.h / 2, r = rows.find(rr => Math.abs(rr.cy - cy) < Math.min(rr.h, sl.h) * .5); if (r) r.items.push(sl); else rows.push({ cy, h: sl.h, items: [sl] }); });
+    slots = rows.flatMap(r => r.items.sort((p, q2) => p.x - q2.x)).slice(0, 6);
+    return { w: W, h: H, slots, src: full.toDataURL('image/jpeg', .9) };
+  }
+  /* buat lapisan depan: kotak foto (putih yang tersambung di dalam tiap kotak) jadi transparan, tepi dihaluskan */
+  const ovCache = new Map();
+  function designOverlay(img, cfg) {
+    const key = cfg.id + ':' + (cfg.design || '').length + ':' + JSON.stringify(cfg.slots);
+    if (ovCache.has(key)) return ovCache.get(key);
+    const W = cfg.dw, H = cfg.dh, c = document.createElement('canvas'); c.width = W; c.height = H;
+    const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, W, H);
+    const im = x.getImageData(0, 0, W, H), d = im.data, seen = new Uint8Array(W * H);
+    const white = p => { const i = p * 4; return isWhite(d[i], d[i + 1], d[i + 2], 255); };
+    for (const sl of cfg.slots) {
+      const X0 = Math.max(0, sl.x), Y0 = Math.max(0, sl.y), X1 = Math.min(W - 1, sl.x + sl.w), Y1 = Math.min(H - 1, sl.y + sl.h);
+      // titik awal: piksel putih terdekat dari tengah kotak
+      let seed = -1; const cx = (X0 + X1) >> 1, cy = (Y0 + Y1) >> 1;
+      for (let r = 0; r < Math.min(X1 - X0, Y1 - Y0) / 2 && seed < 0; r += 2)
+        for (let k = 0; k < 16 && seed < 0; k++) { const px = Math.round(cx + Math.cos(k * .3927) * r), py = Math.round(cy + Math.sin(k * .3927) * r), p = py * W + px; if (white(p)) seed = p; }
+      if (seed < 0) continue;
+      const q = [seed]; seen[seed] = 1;
+      while (q.length) {
+        const p = q.pop(), px = p % W, py = (p / W) | 0; d[p * 4 + 3] = 0;
+        const nb = [px > X0 ? p - 1 : -1, px < X1 ? p + 1 : -1, py > Y0 ? p - W : -1, py < Y1 ? p + W : -1];
+        for (const n of nb) if (n >= 0 && !seen[n] && white(n)) { seen[n] = 1; q.push(n); }
+      }
+    }
+    // tepi lembut: piksel terang di samping area transparan dibuat setengah tembus
+    for (let y = 1; y < H - 1; y++) for (let xx = 1; xx < W - 1; xx++) {
+      const p = y * W + xx; if (seen[p]) continue;
+      if (!(seen[p - 1] || seen[p + 1] || seen[p - W] || seen[p + W])) continue;
+      const i = p * 4, mn = Math.min(d[i], d[i + 1], d[i + 2]), t = Math.min(1, Math.max(0, (mn - 170) / 60));
+      d[i + 3] = Math.round(255 * (1 - t * .85));
+    }
+    x.putImageData(im, 0, 0);
+    if (ovCache.size > 8) ovCache.delete(ovCache.keys().next().value);
+    ovCache.set(key, c); return c;
+  }
+
   /* ---------- dari konfigurasi jadi template ---------- */
   function build(cfg, imgs) {
+    if (cfg.layout === 'IMG' && cfg.slots && cfg.slots.length) {
+      const ov = imgs.design ? designOverlay(imgs.design, cfg) : null;
+      return {
+        id: cfg.id, name: '★ ' + cfg.name, shots: cfg.slots.length, w: cfg.dw, h: cfg.dh, custom: true,
+        slots: cfg.slots.map(s => ({ ...s, r: 0 })),
+        bg(x, W, H) { x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); },
+        fg(x, W, H) { if (ov) x.drawImage(ov, 0, 0, W, H); },
+      };
+    }
     const L = LAYOUTS[cfg.layout] || LAYOUTS.L1, F = FONTS[cfg.font] || FONTS.serif;
     const bgDef = BGS[cfg.bg] || BGS.cream;
     const baseCol = cfg.bgImg ? '#000000' : (bgDef.paint || bgDef.grad[0]);
@@ -133,7 +224,7 @@
     };
   }
   async function register(cfg) {
-    const imgs = { bg: await loadImg(cfg.bgImg), overlay: await loadImg(cfg.overlay), logo: await loadImg(cfg.logo) };
+    const imgs = { bg: await loadImg(cfg.bgImg), overlay: await loadImg(cfg.overlay), logo: await loadImg(cfg.logo), design: await loadImg(cfg.design) };
     const t = build(cfg, imgs), T = PB.templates, i = T.findIndex(x => x.id === cfg.id);
     if (i >= 0) T[i] = t; else T.unshift(t);
     return t;
@@ -214,6 +305,9 @@
     #studioDlg button.b.go{background:linear-gradient(180deg,#ffd27a,#f0a53a);color:#3a2200}
     #studioDlg button.b.del{background:rgba(255,80,80,.22)}
     #studioDlg .mine{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+    #studioDlg .dz{background:rgba(255,210,122,.08);border:1px dashed rgba(255,210,122,.45);border-radius:14px;padding:12px}
+    #studioDlg .dz .ok{font:600 13px/1.4 Inter,sans-serif;color:#b9f6ca;margin-bottom:8px}
+    #studioDlg .c.go2{background:linear-gradient(180deg,#ffd27a,#f0a53a);color:#3a2200;border:0}
     #studioDlg .dbs{font:500 13px/1.5 Inter,sans-serif;color:#e8dccd;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:10px 12px;margin-bottom:14px}
     #studioDlg .dbs .warn{color:#ffd27a}#studioDlg .dbs b{color:#fff}
     #studioDlg .lnk{border:0;background:none;color:#ffd27a;font:600 13px Inter,sans-serif;text-decoration:underline;cursor:pointer;padding:0 2px}
@@ -221,7 +315,7 @@
     @media (max-width:760px){#studioDlg .sb{grid-template-columns:1fr}}`;
     document.head.appendChild(s);
   }
-  const blank = S => ({ id: '', name: 'Template Saya', layout: 'L1', bg: 'cream', bgImg: '', overlay: '', logo: '', font: 'serif', color: 'auto', title: '', sub: '', round: true });
+  const blank = S => ({ id: '', name: 'Template Saya', layout: 'L1', bg: 'cream', bgImg: '', overlay: '', logo: '', font: 'serif', color: 'auto', title: '', sub: '', round: true, design: '', dw: 0, dh: 0, slots: [] });
 
   async function openStudio(o) {
     css();
@@ -242,12 +336,18 @@
       return head + (nLocal ? `, ${nLocal} belum terunggah.` : ' · semua tersinkron ✓') + ` <button class="lnk" data-sync="1">⟳ Sinkronkan</button>`;
     }
     function render() {
+      const isImg = cfg.layout === 'IMG' && cfg.design && cfg.slots && cfg.slots.length;
       d.innerHTML = `<div class="sh"><h2>Studio Template</h2><button class="sx" aria-label="Tutup">&times;</button></div>
       <div class="sb"><div class="pv"><canvas id="scv"></canvas></div><div>
         <div class="dbs" id="sDb">${dbLine()}</div>
         ${list.length ? `<div class="f"><label>Template di database</label><div class="mine">${list.map(t => `<button class="c" data-edit="${t.id}" aria-pressed="${t.id === cfg.id}" title="${t.cloud ? 'Tersimpan di database (Google Drive)' : 'Baru ada di perangkat ini'}">${t.cloud ? '☁️' : '📱'} ${esc(t.name)}</button>`).join('')}<button class="c" data-new="1">+ Baru</button></div></div>` : ''}
         <div class="f"><label>Nama template</label><input type="text" id="sName" maxlength="28" value="${esc(cfg.name)}"></div>
-        <div class="f"><label>Tata letak</label><div class="chips">${chips('layout', LAYOUTS, cfg.layout)}</div></div>
+        <div class="f dz"><label>Desain sendiri dari Gemini, Canva, dll.</label>
+          ${isImg ? `<div class="ok">✓ ${cfg.slots.length} kotak foto ditemukan — foto dipasang otomatis di kotak putih desainmu.</div>
+            <div class="up"><button class="c" data-up="design">⬆ Ganti desain…</button><button class="c" data-clear="design">Hapus desain</button></div>`
+          : `<div class="up"><button class="c go2" data-up="design">⬆ Unggah desain bingkai…</button><small>Gambar dengan kotak foto <b>putih</b> atau transparan</small></div>`}
+        </div>
+        ${isImg ? '' : `        <div class="f"><label>Tata letak</label><div class="chips">${chips('layout', LAYOUTS, cfg.layout)}</div></div>
         <div class="f"><label>Latar</label><div class="chips">${sw(cfg.bg)}</div>
           <div class="up" style="margin-top:8px"><button class="c" data-up="bgImg">🖼 Gambar latar…</button>${cfg.bgImg ? '<button class="c" data-clear="bgImg">Hapus gambar</button>' : ''}</div></div>
         <div class="f"><label>Logo acara (opsional)</label><div class="up"><button class="c" data-up="logo">⬆ Unggah logo…</button>${cfg.logo ? '<button class="c" data-clear="logo">Hapus logo</button>' : ''}<small>PNG transparan paling bagus</small></div></div>
@@ -256,13 +356,14 @@
           <input type="text" id="sSub" placeholder="Keterangan (kosong = ikut keterangan acara)" value="${cfg.sub.replace(/"/g, '&quot;')}"></div>
         <div class="f"><label>Gaya huruf</label><div class="chips">${chips('font', FONTS, cfg.font)}</div></div>
         <div class="f"><label>Warna tulisan</label><div class="chips">${[['auto', 'Otomatis'], ['#2B1D14', 'Gelap'], ['#FFFFFF', 'Putih'], ['#B8862E', 'Emas'], ['#C2185B', 'Merah muda']].map(([v, l]) => `<button class="c" data-k="color" data-v="${v}" aria-pressed="${v === cfg.color}">${l}</button>`).join('')}</div></div>
+`}
         <div class="row">${cfg.id ? '<button class="b del" id="sDel">Hapus template</button>' : ''}<button class="b" id="sCancel">Tutup</button><button class="b go" id="sSave">${cfg.id ? 'Simpan perubahan' : 'Simpan & pakai'}</button></div>
         <div class="msg" id="sMsg"></div>
       </div></div><input type="file" id="sFile" accept="image/*" hidden>`;
       bind(); draw();
     }
     async function draw() {
-      const t = build(cfg, { bg: await loadImg(cfg.bgImg), overlay: await loadImg(cfg.overlay), logo: await loadImg(cfg.logo) });
+      const t = build(cfg, { bg: await loadImg(cfg.bgImg), overlay: await loadImg(cfg.overlay), logo: await loadImg(cfg.logo), design: await loadImg(cfg.design) });
       const S = Object.assign({}, o.S); const c = await PB.compose(t, ph, S);
       const cv = d.querySelector('#scv'); if (!cv) return; cv.width = c.width; cv.height = c.height; cv.getContext('2d').drawImage(c, 0, 0);
     }
@@ -272,14 +373,26 @@
       d.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { cfg[b.dataset.k] = b.dataset.v; if (b.dataset.k === 'bg') cfg.bgImg = ''; dirty = true; render(); });
       d.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => { cfg = Object.assign(blank(), read().find(t => t.id === b.dataset.edit)); render(); });
       d.querySelector('[data-new]') && (d.querySelector('[data-new]').onclick = () => { cfg = blank(); render(); });
-      d.querySelectorAll('[data-clear]').forEach(b => b.onclick = () => { cfg[b.dataset.clear] = ''; render(); });
-      ['sName', 'sTitle', 'sSub'].forEach(id => d.querySelector('#' + id).oninput = e => {
+      d.querySelectorAll('[data-clear]').forEach(b => b.onclick = () => { cfg[b.dataset.clear] = ''; if (b.dataset.clear === 'design') { cfg.layout = 'L1'; cfg.slots = []; } render(); });
+      ['sName', 'sTitle', 'sSub'].forEach(id => d.querySelector('#' + id) && (d.querySelector('#' + id).oninput = e => {
         cfg[id === 'sName' ? 'name' : id === 'sTitle' ? 'title' : 'sub'] = e.target.value; if (id !== 'sName') draw();
-      });
+      }));
       const file = d.querySelector('#sFile'); let target = '';
       d.querySelectorAll('[data-up]').forEach(b => b.onclick = () => { target = b.dataset.up; file.value = ''; file.click(); });
       file.onchange = async () => {
         const f = file.files[0]; if (!f) return; msg('Memproses gambar…');
+        if (target === 'design') {
+          msg('Mencari kotak foto di desain…');
+          try {
+            const img = await fileToImg(f); await new Promise(r => setTimeout(r, 30));
+            const r = analyzeDesign(img);
+            if (!r.slots.length) return msg('Kotak foto tidak ditemukan. Pastikan desain punya kotak foto berwarna putih polos (atau transparan) yang dikelilingi bingkai.');
+            Object.assign(cfg, { layout: 'IMG', design: r.src, dw: r.w, dh: r.h, slots: r.slots });
+            if (!cfg.id && (!cfg.name || cfg.name === 'Template Saya')) cfg.name = (f.name || 'Desain').replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').slice(0, 28);
+            render(); msg(`✓ ${r.slots.length} kotak foto ditemukan.`);
+          } catch (e) { msg(e.message || 'Gagal membaca desain'); }
+          return;
+        }
         try {
           const L = LAYOUTS[cfg.layout];
           cfg[target] = target === 'logo' ? await shrink(f, 600, 'image/png') : target === 'overlay' ? await shrink(f, Math.max(L.w, L.h), 'image/png') : await shrink(f, 1800, 'image/jpeg', .85);
