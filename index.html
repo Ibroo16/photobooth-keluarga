@@ -204,6 +204,9 @@
   .ghead{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:20px;flex-wrap:wrap}
   .ghead h1{margin:0;font-family:Fraunces,Georgia,serif;font-weight:600;font-size:clamp(28px,5vw,46px)}
   .ghead p{margin:4px 0 0;color:var(--muted)}
+  .gback{display:inline-flex;align-items:center;gap:6px;margin:0 0 12px;padding:9px 16px 9px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.25);
+    background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.06));-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);color:#fff;font:600 15px Inter,system-ui,sans-serif;cursor:pointer}
+  .gback:hover{background:rgba(255,255,255,.22)}
   .masonry{columns:4 260px;column-gap:14px}
   .masonry button{display:block;width:100%;border:0;padding:0;margin:0 0 14px;background:#221d1a;border-radius:12px;overflow:hidden;break-inside:avoid}
   .masonry img{display:block;width:100%;height:auto;min-height:120px}
@@ -604,7 +607,7 @@
 <section id="gallery" class="mode">
   <div class="gwrap">
     <div class="ghead">
-      <div><h1 id="gTitle">Galeri Foto</h1><p id="gSub">Galeri live · tekan ❤ pada foto favoritmu</p></div>
+      <div><button class="gback" id="gBack" type="button" aria-label="Kembali">‹ Kembali</button><h1 id="gTitle">Galeri Foto</h1><p id="gSub">Galeri live · tekan ❤ pada foto favoritmu</p></div>
       <div class="row">
         <span id="gCount" style="color:var(--muted)"></span>
         <div class="group gsort" id="gSort"><button class="chip" data-s="new" aria-pressed="true">Terbaru</button><button class="chip" data-s="top" aria-pressed="false">Terfavorit ❤</button></div>
@@ -1688,6 +1691,12 @@ function initGallery() {
       return list.map(f => ({ time: f.time, likes: likes[f.id] || 0, load: async () => { if (!cache.has(f.id)) { pump(); if (!cache.has(f.id)) cache.set(f.id, fetchOne(f)); } const v = await cache.get(f.id); pump(); return v; } }));
     }
   });
+
+  /* tombol kembali: ke halaman sebelumnya kalau datang dari aplikasi ini, kalau tidak ke photobooth */
+  $('#gBack').onclick = () => {
+    let same = false; try { same = !!document.referrer && new URL(document.referrer).origin === location.origin; } catch (e) {}
+    if (same && history.length > 1) history.back(); else location.href = location.pathname;
+  };
 
   /* dinding foto 3D untuk TV */
   let loadedOnce = false;
