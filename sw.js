@@ -1,6 +1,6 @@
 /* Photobooth Keluarga — service worker: aplikasi tetap terbuka walau internet lemah */
-const VERSION = 'pbk-v26';
-const SHELL = ['./', './index.html', './unduh.html', './templates.js', './looks.js', './stickers.js', './fonts.css', './manifest.webmanifest',
+const VERSION = 'pbk-v27';
+const SHELL = ['./', './index.html', './unduh.html', './templates.js', './looks.js', './bg.js', './gifenc.js', './stickers.js', './fonts.css', './manifest.webmanifest',
   './qrcode.js', './peerjs.min.js', './album.js', './custom.js', './wall.js', './beauty.js', './jspdf.umd.min.js',
   './fraunces-latin-600-normal.woff2', './inter-latin-400-normal.woff2', './inter-latin-600-normal.woff2',
   './inter-latin-700-normal.woff2', './caveat-latin-400-normal.woff2', './caveat-latin-700-normal.woff2',
