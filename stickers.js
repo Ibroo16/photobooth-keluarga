@@ -34,7 +34,8 @@ function summarize(lm, W, H) {
   const p = lm.positions.map(q => ({ x: q.x / W, y: q.y / H }));
   return {
     e1: avg(p, 36, 41), e2: avg(p, 42, 47), b1: avg(p, 17, 21), b2: avg(p, 22, 26),
-    nose: p[33], lipTop: p[51], chin: p[8], j1: p[2], j2: p[14], bridge: p[27], nl: p[31], nr: p[35]
+    nose: p[33], lipTop: p[51], chin: p[8], j1: p[2], j2: p[14], bridge: p[27], nl: p[31], nr: p[35],
+    mL: p[48], mR: p[54], lipBot: p[57], inTop: p[62], inBot: p[66], e1a: p[36], e1b: p[39], e2a: p[42], e2b: p[45]
   };
 }
 async function detect(input) {

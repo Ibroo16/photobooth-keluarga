@@ -707,7 +707,7 @@ function initBooth() {
     title: 'Kumpul Keluarga Besar', subtitle: '17 Desember 2026',
     countdown: 3, autoClose: 20, mirror: true, sound: true,
     wm: false, wmText: '', wmPos: 'br',
-    template: 'klasik', filter: 'none', effect: 'none', cameraId: '', facing: 'user', prompts: true, confetti: true, hideLooks: false, mode: 'foto', sticker: 'none', glowFace: false, noseSlim: false, msgSeconds: 15, clearName: true,
+    template: 'klasik', filter: 'none', effect: 'none', cameraId: '', facing: 'user', prompts: true, confetti: true, hideLooks: false, mode: 'foto', sticker: 'none', glowFace: false, noseSlim: false, slimFace: false, bigEyes: false, lipTint: false, blush: false, msgSeconds: 15, clearName: true,
     scriptUrl: '', secret: '', share: true, room: ''
   };
   let S = { ...DEFAULTS };
@@ -769,11 +769,13 @@ function initBooth() {
       });
     });
     const bc = $('#beautyChips'); bc.innerHTML = '<span class="glabel">Kecantikan</span>';
-    [['glowFace', '✨ Wajah glowing'], ['noseSlim', '👃 Hidung mancung']].forEach(([key, label]) => {
+    [['glowFace', '✨ Wajah glowing'], ['noseSlim', '👃 Hidung mancung'], ['slimFace', '💎 Wajah tirus'], ['bigEyes', '👀 Mata besar'], ['lipTint', '💄 Bibir merona'], ['blush', '🌸 Pipi merona']].forEach(([key, label]) => {
       const b = document.createElement('button'); b.className = 'chip'; b.textContent = label; b.setAttribute('aria-pressed', !!S[key]);
       b.onclick = () => { S[key] = !S[key]; saveS(); if (S[key]) ensureStickers(); applyLook(); broadcastState(); };
       bc.appendChild(b);
     });
+    { const allOn = BEAUTY_KEYS.every(k => S[k]); const b = document.createElement('button'); b.className = 'chip'; b.textContent = allOn ? '↺ Matikan semua' : '🌟 Cantik natural (semua)'; b.setAttribute('aria-pressed', 'false');
+      b.onclick = () => { BEAUTY_KEYS.forEach(k => S[k] = !allOn); saveS(); if (!allOn) ensureStickers(); applyLook(); broadcastState(); }; bc.appendChild(b); }
     document.body.dataset.cmode = S.mode;
     const mc = $('#modeChips'); mc.innerHTML = '<span class="thumb"></span>';
     Object.entries(MODES).forEach(([k, v]) => {
@@ -837,8 +839,9 @@ function initBooth() {
     if (STICKERS.state !== 'loading') toast('Menyiapkan stiker wajah… (sekali saja)', 4000);
     return STICKERS.load().then(() => { toast('Stiker siap! Hadapkan wajah ke kamera 😎'); }).catch(() => toast('Stiker gagal dimuat. Cek internet lalu pilih stiker lagi.'));
   }
-  const needFaces = () => S.sticker !== 'none' || S.glowFace || S.noseSlim;
-  const beautyOpts = () => ({ glow: !!S.glowFace, nose: !!S.noseSlim });
+  const BEAUTY_KEYS = ['glowFace', 'noseSlim', 'slimFace', 'bigEyes', 'lipTint', 'blush'];
+  const needFaces = () => S.sticker !== 'none' || BEAUTY_KEYS.some(k => S[k]);
+  const beautyOpts = () => ({ glow: !!S.glowFace, nose: !!S.noseSlim, slim: !!S.slimFace, eyes: !!S.bigEyes, lips: !!S.lipTint, blush: !!S.blush });
   function kickDetect(src) {
     if (detBusy || STICKERS.state !== 'ready') return;
     detBusy = true;

@@ -97,13 +97,77 @@
     ctx.restore();
   }
 
+  /* ---------- warp umum dengan sampling bilinear ---------- */
+  function warp(ctx, X, Y, bw, bh, map) {
+    const W = ctx.canvas.width, H = ctx.canvas.height;
+    X = Math.max(0, X | 0); Y = Math.max(0, Y | 0); bw = Math.min(W - X, bw | 0); bh = Math.min(H - Y, bh | 0); if (bw < 4 || bh < 4) return;
+    const src = ctx.getImageData(X, Y, bw, bh), dst = ctx.createImageData(bw, bh), s = src.data, d = dst.data, q = { x: 0, y: 0 };
+    for (let yy = 0; yy < bh; yy++) for (let xx = 0; xx < bw; xx++) {
+      q.x = xx + X; q.y = yy + Y; map(q);
+      let fx = q.x - X, fy = q.y - Y; fx = fx < 0 ? 0 : fx > bw - 1.001 ? bw - 1.001 : fx; fy = fy < 0 ? 0 : fy > bh - 1.001 ? bh - 1.001 : fy;
+      const x0 = fx | 0, y0 = fy | 0, ax = fx - x0, ay = fy - y0, i00 = (y0 * bw + x0) * 4, i10 = i00 + 4, i01 = i00 + bw * 4, i11 = i01 + 4, o = (yy * bw + xx) * 4;
+      for (let c = 0; c < 3; c++) d[o + c] = (s[i00 + c] * (1 - ax) + s[i10 + c] * ax) * (1 - ay) + (s[i01 + c] * (1 - ax) + s[i11 + c] * ax) * ay;
+      d[o + 3] = 255;
+    }
+    ctx.putImageData(dst, X, Y);
+  }
+  /* wajah tirus: tarik garis rahang ke dalam, makin kuat ke arah dagu */
+  function slim(ctx, g, k) {
+    const cx = (g.j1.x + g.j2.x) / 2, half = g.fw * .5, eyeY = g.eyes.y, chinY = g.chin.y, s = .085 * k;
+    const X = cx - half * 1.5, Y = eyeY, bw = half * 3, bh = (chinY - eyeY) * 1.25;
+    warp(ctx, X, Y, bw, bh, q => {
+      const wy = Math.min(1, Math.max(0, (q.y - eyeY) / (chinY - eyeY))) ** .9 * (q.y > chinY ? Math.max(0, 1 - (q.y - chinY) / ((chinY - eyeY) * .25)) : 1);
+      const dx = q.x - cx, r = Math.abs(dx) / (half * (1 - .25 * wy)), gk = Math.exp(-(((r - .95) / .32) ** 2));
+      q.x = cx + dx * (1 + s * gk * wy);
+    });
+  }
+  /* mata besar: perbesar area mata secara halus */
+  function eyes(ctx, f, W, H, k) {
+    [['e1a', 'e1b', 'e1'], ['e2a', 'e2b', 'e2']].forEach(([a, b, c]) => {
+      if (!f[a]) return;
+      const A = P(f, a, W, H), B = P(f, b, W, H), C = P(f, c, W, H), R = dist(A, B) * 1.15, s = .26 * k;
+      warp(ctx, C.x - R, C.y - R, R * 2, R * 2, q => {
+        const dx = q.x - C.x, dy = q.y - C.y, r = Math.hypot(dx, dy) / R; if (r >= 1) return;
+        const m = 1 - s * (1 - r * r); q.x = C.x + dx * m; q.y = C.y + dy * m;
+      });
+    });
+  }
+  /* bibir merona */
+  function lips(ctx, f, g, W, H, k) {
+    if (!f.mL) return;
+    const L = P(f, 'mL', W, H), R = P(f, 'mR', W, H), T = P(f, 'lipTop', W, H), B = P(f, 'lipBot', W, H), it = P(f, 'inTop', W, H), ib = P(f, 'inBot', W, H);
+    const w = dist(L, R), pad = w * .4, X = Math.min(L.x, R.x) - pad, Y = Math.min(T.y, L.y, R.y) - pad, bw = w + pad * 2, bh = Math.max(B.y, L.y, R.y) - Y + pad;
+    const m = mk(bw, bh), x = m.getContext('2d'); x.translate(-X, -Y);
+    if (blurOK(x)) x.filter = `blur(${Math.max(1, w * .03)}px)`;
+    x.fillStyle = '#c8325a'; x.beginPath(); x.moveTo(L.x, L.y);
+    x.bezierCurveTo(L.x + w * .22, T.y - w * .06, T.x - w * .08, T.y - w * .04, T.x, T.y + w * .02);
+    x.bezierCurveTo(T.x + w * .08, T.y - w * .04, R.x - w * .22, T.y - w * .06, R.x, R.y);
+    x.bezierCurveTo(R.x - w * .15, B.y + w * .04, L.x + w * .15, B.y + w * .04, L.x, L.y); x.fill();
+    if (dist(it, ib) > w * .06) { x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.ellipse((it.x + ib.x) / 2, (it.y + ib.y) / 2, w * .32, dist(it, ib) * .5, 0, 0, 7); x.fill(); }
+    ctx.save(); ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = .7 * k; ctx.drawImage(m, X, Y);
+    ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = .18 * k; ctx.drawImage(m, X, Y); ctx.restore();
+  }
+  /* pipi merona */
+  function blush(ctx, g, k) {
+    const u = g.fw;
+    [[g.e1, -1], [g.e2, 1]].forEach(([e, sgn]) => {
+      const cx = e.x + sgn * u * .07, cy = e.y + u * .24, r = u * .14;
+      ctx.save(); ctx.globalCompositeOperation = 'soft-light'; spot(ctx, cx, cy, r, 'rgba(255,90,130,A)', .75 * k);
+      ctx.globalCompositeOperation = 'multiply'; spot(ctx, cx, cy, r * .9, 'rgba(255,150,170,A)', .16 * k); ctx.restore();
+    });
+  }
+
   function apply(ctx, faces, W, H, o) {
-    if (!faces || !faces.length || !(o.glow || o.nose)) return;
+    if (!faces || !faces.length || !(o.glow || o.nose || o.slim || o.eyes || o.lips || o.blush)) return;
     for (const f of faces) {
       if (!f || !f.e1 || !f.chin) continue;
       const g = geo(f, W, H);
       if (g.fw < 30) continue;              // wajah terlalu kecil
+      if (o.slim) slim(ctx, g, 1);            // bentuk dulu, baru warna
+      if (o.eyes) eyes(ctx, f, W, H, 1);
       if (o.nose) nose(ctx, f, g, W, H, 1);
+      if (o.blush) blush(ctx, g, 1);
+      if (o.lips) lips(ctx, f, g, W, H, 1);
       if (o.glow) glow(ctx, g, W, H, 1);
     }
   }
