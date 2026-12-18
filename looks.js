@@ -17,7 +17,23 @@ const FILTERS = {
   bw:      { label: 'Hitam Putih', bw: true, con: 1.12 },
   noir:    { label: 'Noir', bw: true, con: 1.5, bright: -10 },
   glam:    { label: 'Glam ✨', pre: 'glam', sat: 1.12, con: 1.1, gain: [1.04, 1.0, .97], add: [4, 1, 3], sh: [-4, -6, 2], hi: [10, 5, 6] },
-  studio:  { label: 'Studio Pro', pre: 'studio', sat: 1.08, con: 1.1, sh: [-6, -2, 6], hi: [10, 6, 0], bright: 3 }
+  studio:  { label: 'Studio Pro', pre: 'studio', sat: 1.08, con: 1.1, sh: [-6, -2, 6], hi: [10, 6, 0], bright: 3 },
+  /* gaya Instagram */
+  popvivid:{ label: 'Pop Vivid', sat: 1.35, con: 1.2, sh: [-6, 0, 12], hi: [10, 5, -4] },
+  peach:   { label: 'Peach', sat: 1.1, con: 1.04, lift: 12, gain: [1.06, 1.0, .94], hi: [12, 4, 0] },
+  pudar:   { label: 'Lembut Pudar', sat: .88, con: .88, lift: 30, add: [6, 4, 2] },
+  senja:   { label: 'Senja Hangat', sepia: .15, sat: 1.05, con: 1.08, gain: [1.08, 1.0, .9], post: { vig: .3 } },
+  retro:   { label: 'Retro Kontras', sat: 1.2, con: 1.28, sh: [-10, 0, 22], hi: [18, 12, -12], post: { vig: .5 } },
+  lofi:    { label: 'Lo-Fi', sat: 1.45, con: 1.38, post: { vig: .45 } },
+  bulan:   { label: 'Bulan', bw: true, con: 1.1, lift: 18, bright: 6 },
+  mimpi:   { label: 'Mimpi Terang', sat: 1.1, bright: 10, lift: 20, hi: [6, 6, 12], post: { vig: .2 } },
+  /* gaya TikTok */
+  glowup:  { label: 'Glow Up ✨', sat: 1.06, bright: 8, add: [6, 2, 2], post: { glow: .22 } },
+  digicam: { label: 'Y2K Digicam', sat: 1.15, con: 1.12, bright: 6, gain: [.98, 1.0, 1.06], post: { glow: .12, date: true } },
+  tealor:  { label: 'Teal & Orange', sat: 1.2, con: 1.12, sh: [-20, 8, 26], hi: [30, 10, -24] },
+  pinky:   { label: 'Pink Aesthetic', sat: .95, lift: 20, gain: [1.06, .96, 1.04], add: [10, 0, 8], post: { glow: .15 } },
+  film90:  { label: 'Film 90an', sat: .9, con: 1.05, lift: 16, gain: [1.04, 1.0, .92], post: { grain: .2, vig: .35 } },
+  moody:   { label: 'Moody', sat: .75, con: 1.15, bright: -12, sh: [0, 6, 10], post: { vig: .5 } }
 };
 
 /* ---------- 7 efek ---------- */
@@ -122,6 +138,25 @@ function applyFilter(ctx, w, h, id) {
     d[i + 2] = tone[b < 0 ? 0 : b > 255 ? 255 : b | 0];
   }
   ctx.putImageData(im, 0, 0);
+  if (f.post) postFilter(ctx, w, h, f.post);
+}
+/* sentuhan akhir gaya sosmed: glow, grain film, vignette, cap tanggal kamera digital */
+let grainTile = null;
+function postFilter(ctx, w, h, p) {
+  const m = Math.min(w, h);
+  if (p.glow) { const g = softCopy(ctx.canvas, w, h, Math.max(6, m / 45)); ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = p.glow; ctx.drawImage(g, 0, 0); ctx.restore(); }
+  if (p.grain) {
+    if (!grainTile) { grainTile = mk(256, 256); const gx = grainTile.getContext('2d'), id = gx.createImageData(256, 256), r = rng(7);
+      for (let i = 0; i < id.data.length; i += 4) { const v = 128 + (r() - .5) * 200; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 255; } gx.putImageData(id, 0, 0); }
+    ctx.save(); ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = p.grain; ctx.fillStyle = ctx.createPattern(grainTile, 'repeat'); ctx.fillRect(0, 0, w, h); ctx.restore();
+  }
+  if (p.vig) { const v = ctx.createRadialGradient(w / 2, h / 2, m * .3, w / 2, h / 2, Math.hypot(w, h) * .56); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, `rgba(0,0,0,${p.vig})`); ctx.fillStyle = v; ctx.fillRect(0, 0, w, h); }
+  if (p.date) {
+    const d = new Date(), t = `'${String(d.getFullYear()).slice(2)}  ${String(d.getMonth() + 1).padStart(2, '0')}  ${String(d.getDate()).padStart(2, '0')}`;
+    const fs = Math.round(m * .075); ctx.save(); ctx.font = `700 ${fs}px "Courier New", ui-monospace, monospace`; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+    ctx.lineWidth = fs * .12; ctx.strokeStyle = 'rgba(60,20,0,.45)'; ctx.strokeText(t, w - m * .05, h - m * .05);
+    ctx.shadowColor = 'rgba(255,110,20,1)'; ctx.shadowBlur = fs * .45; ctx.fillStyle = '#ffa040'; ctx.fillText(t, w - m * .05, h - m * .05); ctx.fillText(t, w - m * .05, h - m * .05); ctx.restore();
+  }
 }
 
 /* ---------- lapisan efek (dibuat sekali per ukuran) ---------- */
