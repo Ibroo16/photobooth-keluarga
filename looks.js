@@ -7,6 +7,7 @@
 /* ---------- 10 filter warna ---------- */
 const FILTERS = {
   none:    { label: 'Normal' },
+  glowing: { label: 'Glowing ✨', pre: 'glowing', sat: 1.06, bright: 4, lift: 6, post: { glow: .24 } },
   hangat:  { label: 'Hangat', sat: 1.1, con: 1.04, gain: [1.07, 1.0, .88], add: [8, 3, 0] },
   cerah:   { label: 'Cerah', sat: 1.35, con: 1.06, bright: 6 },
   sinema:  { label: 'Sinematik', sat: 1.15, con: 1.16, sh: [-22, 10, 28], hi: [26, 8, -22] },
@@ -94,6 +95,8 @@ function preFilter(ctx, w, h, kind) {
     ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = .11; ctx.drawImage(glow, 0, 0); ctx.restore();   // bloom
     const g = ctx.createRadialGradient(w / 2, h * .42, m * .1, w / 2, h / 2, Math.hypot(w, h) * .6);
     g.addColorStop(0, 'rgba(255,236,220,0)'); g.addColorStop(1, 'rgba(50,15,35,.32)'); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  } else if (kind === 'glowing') {
+    glowing(ctx, w, h);
   } else if (kind === 'studio') {
     const blur = softCopy(src, w, h, Math.max(5, m / 70)), mask = mk(w, h), mx = mask.getContext('2d');
     mx.drawImage(blur, 0, 0); mx.globalCompositeOperation = 'destination-in';
@@ -106,6 +109,37 @@ function preFilter(ctx, w, h, kind) {
     const v = ctx.createRadialGradient(w / 2, h / 2, m * .35, w / 2, h / 2, Math.hypot(w, h) * .62); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.38)');
     ctx.fillStyle = v; ctx.fillRect(0, 0, w, h);
   }
+}
+/* Glowing ala TikTok: dikenali dari WARNA KULIT di seluruh gambar (bukan titik wajah), jadi tidak pernah meleset.
+   1) kulit dihaluskan (mata, alis, rambut & tepi tetap tajam)  2) kulit dicerahkan + rona peach-pink
+   3) kilau "dewy" di bagian kulit yang terang  4) cahaya bloom lembut di seluruh foto (lewat post.glow) */
+function glowing(ctx, w, h) {
+  const m = Math.min(w, h), src = ctx.canvas;
+  const soft = softCopy(src, w, h, Math.max(3, m / 75)), wide = softCopy(src, w, h, Math.max(6, m / 28));
+  const im = ctx.getImageData(0, 0, w, h), d = im.data;
+  const sd = soft.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data;
+  const wd = wide.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data;
+  for (let i = 0; i < d.length; i += 4) {
+    let r = d[i], g = d[i + 1], b = d[i + 2];
+    const L = .299 * r + .587 * g + .114 * b;
+    // kulit: rentang Cb/Cr kulit manusia (terang s.d. sawo matang), tepi lunak
+    const cb = 128 - .168736 * r - .331264 * g + .5 * b, cr = 128 + .5 * r - .418688 * g - .081312 * b;
+    let sk = Math.min(1, Math.max(0, (cr - 132) / 8)) * Math.min(1, Math.max(0, (176 - cr) / 8)) * Math.min(1, Math.max(0, (cb - 74) / 8)) * Math.min(1, Math.max(0, (130 - cb) / 8));
+    if (L < 45) sk *= Math.max(0, (L - 25) / 20);
+    if (sk <= 0) continue;
+    // 1) haluskan, tapi jangan melewati tepi (beda terang besar = tepi mata/alis/rambut)
+    const sl = .299 * sd[i] + .587 * sd[i + 1] + .114 * sd[i + 2], edge = Math.abs(sl - L);
+    const k = sk * .88 * (edge >= 30 ? 0 : 1 - edge / 30);
+    r += (sd[i] - r) * k; g += (sd[i + 1] - g) * k; b += (sd[i + 2] - b) * k;
+    // 2) cerahkan bayangan kulit (warna tetap) + rona peach-pink
+    const t = (.299 * r + .587 * g + .114 * b) / 255, f = 1 + sk * .24 * (1.12 - t);
+    r = r * f + sk * 9; g = g * f + sk * 2; b = b * f + sk * 7;
+    // 3) kilau dewy: bagian kulit yang sudah terang dibuat bercahaya
+    const wl = (.299 * wd[i] + .587 * wd[i + 1] + .114 * wd[i + 2]) / 255, hl = Math.max(0, t - .55) * 1.6 + Math.max(0, t - wl) * .9;
+    const dw = Math.min(.4, hl * sk * .7); r += (255 - r) * dw; g += (248 - g) * dw; b += (244 - b) * dw;
+    d[i] = r; d[i + 1] = g; d[i + 2] = b;
+  }
+  ctx.putImageData(im, 0, 0);
 }
 function applyFilter(ctx, w, h, id) {
   const f = FILTERS[id]; if (!f || id === 'none') return;
