@@ -619,7 +619,7 @@
       <div class="field full"><label>Folder tujuan (terkunci, tidak bisa diganti)</label>
         <div class="lockrow">🔒 <b>Folder Photobooth Keluarga</b><span id="folderIdTxt"></span><a class="btn" id="folderLink" target="_blank" rel="noopener" style="margin-left:auto;padding:7px 12px">Buka folder</a></div></div>
       <div class="field full"><label>URL Web App Apps Script</label><input type="url" name="scriptUrl" placeholder="https://script.google.com/macros/s/…/exec"></div>
-      <div class="field"><label>Kata kunci panitia (opsional: hanya untuk menghapus foto dari Drive)</label><input type="password" name="secret"></div>
+      <div class="field"><label>Kata kunci panitia (opsional: untuk menghapus foto &amp; menyimpan template ke database)</label><input type="password" name="secret"></div>
       <div class="field" style="justify-content:flex-end"><div class="row"><button class="btn" type="button" id="testBtn">Tes koneksi</button><span id="testOut" style="font-size:13px"></span></div></div>
       <label class="check" style="grid-column:1/-1"><input type="checkbox" name="share"> Buat link berbagi: tampilkan QR per foto & aktifkan galeri live</label>
       <p class="note">Aplikasi hanya mau terhubung ke script yang menyimpan ke folder terkunci di atas. Foto juga disimpan di perangkat ini. Kalau internet putus, foto masuk antrean dan diunggah otomatis saat koneksi kembali.</p>
@@ -899,9 +899,10 @@ function initBooth() {
     rail.querySelector('[aria-pressed=true]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
   }
   function openStudio(edit) {
-    PBCustom.openStudio({ S: withName(), edit, onSaved: id => {
+    PBCustom.openStudio({ S: withName(), edit, onSaved: (id, note) => {
       if (id) S.template = id; else if (!PB.templates.some(t => t.id === S.template)) S.template = PB.templates[0].id;
-      saveS(); buildRail(); applyLook(); broadcastState(); if (id) toast('Template tersimpan ✓ — sudah dipakai');
+      saveS(); buildRail(); applyLook(); broadcastState();
+      if (id) toast(note === 'db' ? '☁️ Template tersimpan di database & sudah dipakai' : (note || 'Template tersimpan ✓'), note === 'db' ? 3500 : 6000);
     } });
   }
   function toggleLooks() { S.hideLooks = !S.hideLooks; saveS(); applyLook(); }
@@ -1656,6 +1657,7 @@ function initBooth() {
     S.subtitle = composeSub(S);
     saveS(); applyLook(); $('#settingsDlg').close(); refreshPill(); broadcastState();
     if (S.cameraId !== old.cam) startCamera();
+    PBCustom.sync();
     if (S.title !== old.title || S.subtitle !== old.sub) buildRail();
     processQueue();
   };
@@ -1691,7 +1693,10 @@ function initBooth() {
   };
   /* ---- mulai ---- */
   (async () => {
+    PBCustom.configure({ api: () => S.scriptUrl, secret: () => S.secret, onChange: () => { buildRail(); applyLook(); broadcastState(); } });
     try { await PBCustom.load(); await PBCustom.prepWatermark(); } catch (e) {}
+    setTimeout(() => PBCustom.sync(), 1500);                      // ambil template dari database
+    setInterval(() => { if (!busy) PBCustom.sync(); }, 120000);  // cek template baru tiap 2 menit
     if (!PB.templates.some(t => t.id === S.template)) S.template = 'klasik';
     applyLook(); buildRail(); pvLoop();
     try { db = await openDB(); } catch (e) { toast('Penyimpanan lokal tidak tersedia'); }

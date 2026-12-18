@@ -29,8 +29,63 @@
 
   const imgCache = new Map();
   const loadImg = src => new Promise(r => { if (!src) return r(null); if (imgCache.has(src)) return r(imgCache.get(src)); const i = new Image(); i.onload = () => { imgCache.set(src, i); r(i); }; i.onerror = () => r(null); i.src = src; });
-  const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { return []; } };
-  const write = list => { localStorage.setItem(KEY, JSON.stringify(list)); };
+  /* ---------- penyimpanan: IndexedDB di perangkat + database di Google Drive ----------
+   * Setiap template: { id, name, ..., updated (ms), cloud (true = sudah ada di database) }.
+   * Database = file JSON di subfolder "Template Photobooth" dalam folder Photobooth (lewat Apps Script).
+   * Baca: semua perangkat. Simpan & hapus: perangkat panitia (kata kunci). */
+  let list = [];                                   // salinan di memori, urutan terbaru dulu
+  const read = () => list.slice();
+  let dbp = null;
+  const idb = () => dbp || (dbp = new Promise((res, rej) => { const r = indexedDB.open('pb-templates', 1); r.onupgradeneeded = () => r.result.createObjectStore('tpl', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
+  const tx = async (mode, fn) => { const db = await idb(); return new Promise((res, rej) => { const t = db.transaction('tpl', mode), st = t.objectStore('tpl'), out = fn(st); t.oncomplete = () => res(out && out.result); t.onerror = () => rej(t.error); }); };
+  const idbAll = () => tx('readonly', st => st.getAll());
+  const idbPut = cfg => tx('readwrite', st => st.put(cfg));
+  const idbDel = id => tx('readwrite', st => st.delete(id));
+  const sortList = () => list.sort((a, b) => (b.updated || 0) - (a.updated || 0));
+  async function putLocal(cfg) { const i = list.findIndex(t => t.id === cfg.id); if (i >= 0) list[i] = cfg; else list.unshift(cfg); sortList(); await idbPut(cfg); }
+  async function dropLocal(id) { list = list.filter(t => t.id !== id); await idbDel(id); const T = PB.templates, i = T.findIndex(t => t.id === id); if (i >= 0) T.splice(i, 1); }
+
+  /* koneksi ke database (diisi index.html) */
+  let conf = { api: () => '', secret: () => '', onChange: () => {} };
+  const api = () => (conf.api() || '').trim(), canWrite = () => !!api() && !!conf.secret();
+  const q = u => u + (u.includes('?') ? '&' : '?');
+  async function remote(action, body) {
+    const u = api(); if (!u) throw new Error('Google Drive belum dihubungkan');
+    const r = body ? await fetch(u, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action, secret: conf.secret() }, body)) })
+                   : await fetch(q(u) + 'action=' + action);
+    const j = await r.json(); if (!j.ok) throw new Error(j.error === 'unauthorized' ? 'Kata kunci panitia salah' : (j.error || 'gagal')); return j;
+  }
+  const strip = cfg => { const c = Object.assign({}, cfg); delete c.cloud; return c; };
+  async function pushOne(cfg) {
+    await remote('tplSave', { id: cfg.id, name: cfg.name, updated: cfg.updated, json: JSON.stringify(strip(cfg)) });
+    cfg.cloud = true; await putLocal(cfg);
+  }
+  let syncing = null, lastSync = { ok: null, at: 0, n: 0, err: '' };
+  function sync() {
+    if (syncing) return syncing;
+    syncing = (async () => {
+      if (!api()) { lastSync = { ok: null, at: Date.now(), n: 0, err: 'Google Drive belum dihubungkan' }; return; }
+      let changed = false;
+      try {
+        const j = await remote('tplList'), rem = new Map((j.templates || []).map(t => [t.id, t]));
+        // ambil yang baru / lebih baru dari database
+        for (const t of rem.values()) {
+          const loc = list.find(x => x.id === t.id);
+          if (loc && (loc.updated || 0) >= (t.updated || 0)) { if (!loc.cloud) { loc.cloud = true; await putLocal(loc); } continue; }
+          try { const g = await remote('tplGet&id=' + encodeURIComponent(t.id)); const cfg = JSON.parse(g.json); cfg.cloud = true; await putLocal(cfg); await register(cfg); changed = true; } catch (e) {}
+        }
+        // dihapus di perangkat lain
+        for (const loc of list.slice()) if (loc.cloud && !rem.has(loc.id)) { await dropLocal(loc.id); changed = true; }
+        // template yang baru ada di perangkat ini → kirim ke database
+        if (canWrite()) for (const loc of list.filter(x => !x.cloud)) { try { await pushOne(loc); changed = true; } catch (e) { lastSync.err = e.message; } }
+        lastSync = { ok: true, at: Date.now(), n: rem.size + list.filter(x => !x.cloud && canWrite()).length, err: '' };
+        lastSync.n = list.filter(x => x.cloud).length;
+      } catch (e) { lastSync = { ok: false, at: Date.now(), n: 0, err: e.message || String(e) }; }
+      if (changed) conf.onChange();
+    })().finally(() => { syncing = null; });
+    return syncing;
+  }
+  function configure(o) { conf = Object.assign(conf, o); }
   const lum = hex => { const n = parseInt(hex.slice(1), 16); return (.299 * (n >> 16) + .587 * (n >> 8 & 255) + .114 * (n & 255)) / 255; };
 
   function fitText(x, str, font, weight, size, max) {
@@ -84,6 +139,13 @@
     return t;
   }
   async function load() {
+    try {
+      list = (await idbAll()) || [];
+      // pindahan dari penyimpanan lama (localStorage, penuh di ±5 MB)
+      let old = []; try { old = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) {}
+      if (old.length) { for (const c of old) if (!list.some(x => x.id === c.id)) { c.updated = c.updated || Date.now(); c.cloud = false; list.push(c); await idbPut(c); } localStorage.removeItem(KEY); }
+    } catch (e) { try { list = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (er) { list = []; } }
+    sortList();
     for (const cfg of read().reverse()) { try { await register(cfg); } catch (e) {} }
   }
 
@@ -152,6 +214,9 @@
     #studioDlg button.b.go{background:linear-gradient(180deg,#ffd27a,#f0a53a);color:#3a2200}
     #studioDlg button.b.del{background:rgba(255,80,80,.22)}
     #studioDlg .mine{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+    #studioDlg .dbs{font:500 13px/1.5 Inter,sans-serif;color:#e8dccd;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:10px 12px;margin-bottom:14px}
+    #studioDlg .dbs .warn{color:#ffd27a}#studioDlg .dbs b{color:#fff}
+    #studioDlg .lnk{border:0;background:none;color:#ffd27a;font:600 13px Inter,sans-serif;text-decoration:underline;cursor:pointer;padding:0 2px}
     #studioDlg .msg{font:500 13px Inter,sans-serif;color:#ffd27a;min-height:18px;margin-top:6px}
     @media (max-width:760px){#studioDlg .sb{grid-template-columns:1fr}}`;
     document.head.appendChild(s);
@@ -166,12 +231,22 @@
     const ph = [0, 1, 2, 3].map(i => PB.placeholder(i));
     const chips = (name, obj, cur) => Object.entries(obj).map(([k, v]) => `<button class="c" data-k="${name}" data-v="${k}" aria-pressed="${k === cur}">${v.label}</button>`).join('');
     const sw = cur => Object.entries(BGS).map(([k, v]) => `<button class="sw" title="${v.label}" data-k="bg" data-v="${k}" aria-pressed="${k === cur && !cfg.bgImg}" style="background:${v.paint || `linear-gradient(135deg,${v.grad.join(',')})`}"></button>`).join('');
+    const esc = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    function dbLine() {
+      const nCloud = list.filter(t => t.cloud).length, nLocal = list.length - nCloud;
+      if (!api()) return '📱 Google Drive belum dihubungkan — template hanya tersimpan di perangkat ini.';
+      if (syncing) return '⟳ Menyinkronkan dengan database…';
+      if (lastSync.ok === false) return `⚠️ Database tidak bisa dihubungi (${esc(lastSync.err)}). <button class="lnk" data-sync="1">Coba lagi</button>`;
+      const head = `☁️ <b>Database template</b> di Google Drive: ${nCloud} template`;
+      if (!canWrite()) return head + '. <span class="warn">Isi <b>kata kunci panitia</b> di Pengaturan agar bisa menyimpan & menghapus template di database.</span>' + (nLocal ? ` (${nLocal} hanya di perangkat ini)` : '');
+      return head + (nLocal ? `, ${nLocal} belum terunggah.` : ' · semua tersinkron ✓') + ` <button class="lnk" data-sync="1">⟳ Sinkronkan</button>`;
+    }
     function render() {
-      const list = read();
       d.innerHTML = `<div class="sh"><h2>Studio Template</h2><button class="sx" aria-label="Tutup">&times;</button></div>
       <div class="sb"><div class="pv"><canvas id="scv"></canvas></div><div>
-        ${list.length ? `<div class="f"><label>Template saya</label><div class="mine">${list.map(t => `<button class="c" data-edit="${t.id}" aria-pressed="${t.id === cfg.id}">★ ${t.name}</button>`).join('')}<button class="c" data-new="1">+ Baru</button></div></div>` : ''}
-        <div class="f"><label>Nama template</label><input type="text" id="sName" maxlength="28" value="${cfg.name.replace(/"/g, '&quot;')}"></div>
+        <div class="dbs" id="sDb">${dbLine()}</div>
+        ${list.length ? `<div class="f"><label>Template di database</label><div class="mine">${list.map(t => `<button class="c" data-edit="${t.id}" aria-pressed="${t.id === cfg.id}" title="${t.cloud ? 'Tersimpan di database (Google Drive)' : 'Baru ada di perangkat ini'}">${t.cloud ? '☁️' : '📱'} ${esc(t.name)}</button>`).join('')}<button class="c" data-new="1">+ Baru</button></div></div>` : ''}
+        <div class="f"><label>Nama template</label><input type="text" id="sName" maxlength="28" value="${esc(cfg.name)}"></div>
         <div class="f"><label>Tata letak</label><div class="chips">${chips('layout', LAYOUTS, cfg.layout)}</div></div>
         <div class="f"><label>Latar</label><div class="chips">${sw(cfg.bg)}</div>
           <div class="up" style="margin-top:8px"><button class="c" data-up="bgImg">🖼 Gambar latar…</button>${cfg.bgImg ? '<button class="c" data-clear="bgImg">Hapus gambar</button>' : ''}</div></div>
@@ -213,23 +288,31 @@
       };
       d.querySelector('#sSave').onclick = async () => {
         cfg.name = (cfg.name || '').trim() || 'Template Saya';
-        if (!cfg.id) cfg.id = 'c_' + Date.now().toString(36);
-        const list = read(), i = list.findIndex(t => t.id === cfg.id);
-        if (i >= 0) list[i] = cfg; else list.unshift(cfg);
-        try { write(list); } catch (e) { return msg('Penyimpanan penuh. Pakai gambar lebih kecil atau hapus template lain.'); }
-        await register(cfg); o.onSaved && o.onSaved(cfg.id); d.close();
+        if (!cfg.id) cfg.id = 'c_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+        cfg.updated = Date.now(); cfg.cloud = false;
+        const btn = d.querySelector('#sSave'); btn.disabled = true;
+        try { await putLocal(cfg); } catch (e) { btn.disabled = false; return msg('Gagal menyimpan di perangkat: ' + (e.message || e)); }
+        await register(cfg);
+        let note = '';
+        if (canWrite()) { msg('Menyimpan ke database…'); try { await pushOne(cfg); note = 'db'; } catch (e) { note = 'Tersimpan di perangkat, tapi belum masuk database (' + e.message + '). Akan dicoba lagi otomatis.'; } }
+        else note = api() ? 'Tersimpan di perangkat ini. Isi kata kunci panitia di Pengaturan agar masuk database.' : 'Tersimpan di perangkat ini.';
+        o.onSaved && o.onSaved(cfg.id, note); d.close();
       };
       const del = d.querySelector('#sDel');
-      if (del) del.onclick = () => {
-        if (!confirm(`Hapus template "${cfg.name}"?`)) return;
-        write(read().filter(t => t.id !== cfg.id));
-        const T = PB.templates, i = T.findIndex(t => t.id === cfg.id); if (i >= 0) T.splice(i, 1);
+      if (del) del.onclick = async () => {
+        const saved = list.find(t => t.id === cfg.id);
+        if (saved && saved.cloud && !canWrite()) return msg('Template ini ada di database. Untuk menghapusnya, isi kata kunci panitia di Pengaturan.');
+        if (!confirm(`Hapus template "${cfg.name}"${saved && saved.cloud ? ' dari database (semua perangkat)' : ''}?`)) return;
+        if (saved && saved.cloud) { msg('Menghapus dari database…'); try { await remote('tplDelete', { id: cfg.id }); } catch (e) { return msg('Gagal menghapus: ' + e.message); } }
+        await dropLocal(cfg.id);
         o.onSaved && o.onSaved(null); cfg = blank(); render();
       };
+      d.querySelectorAll('[data-sync]').forEach(b => b.onclick = async () => { const p = sync(); render(); await p; render(); });
     }
     if (o.edit) cfg = Object.assign(blank(), read().find(t => t.id === o.edit) || {});
     render(); d.showModal();
+    if (api() && !syncing && Date.now() - lastSync.at > 15000) { const p = sync(); render(); p.then(() => d.open && render()); }
   }
 
-  window.PBCustom = { load, openStudio, watermark, prepWatermark, shrink, LOGO_KEY, isCustom: id => /^c_/.test(id || '') };
+  window.PBCustom = { load, sync, configure, status: () => ({ ...lastSync, total: list.length, cloud: list.filter(t => t.cloud).length }), openStudio, watermark, prepWatermark, shrink, LOGO_KEY, isCustom: id => /^c_/.test(id || '') };
 })();
