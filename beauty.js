@@ -85,8 +85,50 @@
     ctx.putImageData(im, X, Y);
   }
 
-  /* ---------- hidung mancung ---------- */
+  /* ---------- hidung mancung ----------
+   * Bekerja di sistem koordinat hidung sendiri: sumbu dari pangkal (titik 27) ke ujung hidung,
+   * garis tengah mengikuti titik 27-28-29-30-33 (ikut saat kepala miring / menoleh),
+   * lebar kiri & kanan diukur terpisah dari cuping hidung (31 & 35). */
   function nose(ctx, f, g, W, H, k) {
+    if (!f.n30) return noseLegacy(ctx, f, g, W, H, k);
+    const br = P(f, 'bridge', W, H), a1 = P(f, 'n28', W, H), a2 = P(f, 'n29', W, H), tip = P(f, 'n30', W, H), sub = P(f, 'nose', W, H);
+    const nl = P(f, 'nl', W, H), nr = P(f, 'nr', W, H);
+    let ux = sub.x - br.x, uy = sub.y - br.y; const L = Math.hypot(ux, uy); if (L < 8) return; ux /= L; uy /= L;
+    let vx = -uy, vy = ux; if ((nr.x - sub.x) * vx + (nr.y - sub.y) * vy < 0) { vx = -vx; vy = -vy; }
+    const S = p => (p.x - br.x) * ux + (p.y - br.y) * uy, Tt = p => (p.x - br.x) * vx + (p.y - br.y) * vy;
+    const line = [br, a1, a2, tip, sub].map(p => [S(p), Tt(p)]).sort((a, b) => a[0] - b[0]);
+    const cOff = s => { if (s <= line[0][0]) return line[0][1]; for (let i = 1; i < line.length; i++) if (s <= line[i][0]) { const [s0, t0] = line[i - 1], [s1, t1] = line[i]; return t0 + (t1 - t0) * (s - s0) / ((s1 - s0) || 1); } return line[line.length - 1][1]; };
+    const sW = S(nl), cW = cOff(sW), wL = Math.max(3, Math.abs(Tt(nl) - cW)), wR = Math.max(3, Math.abs(Tt(nr) - cOff(S(nr))));
+    const amt = .3 * k, reach = 1.9, below = L * .32;
+    const rw = (s, side) => { const t = Math.min(1, Math.max(0, s / L)); return (side < 0 ? wL : wR) * reach * (.55 + .45 * t); };
+    // kotak kerja
+    const ext = Math.max(wL, wR) * reach * 1.05, corners = [[0, -ext], [0, ext], [L + below, -ext], [L + below, ext]].map(([s, t]) => ({ x: br.x + ux * s + vx * t, y: br.y + uy * s + vy * t }));
+    const X = Math.floor(Math.min(...corners.map(c => c.x))), Y = Math.floor(Math.min(...corners.map(c => c.y)));
+    const X2 = Math.ceil(Math.max(...corners.map(c => c.x))), Y2 = Math.ceil(Math.max(...corners.map(c => c.y)));
+    warp(ctx, X, Y, X2 - X, Y2 - Y, q => {
+      const s = (q.x - br.x) * ux + (q.y - br.y) * uy; if (s < 0 || s > L + below) return;
+      const c = cOff(s), t = (q.x - br.x) * vx + (q.y - br.y) * vy - c, r = Math.abs(t) / rw(s, t); if (r >= 1) return;
+      const wy = s <= L ? (.3 + .7 * (s / L)) : Math.max(0, 1 - (s - L) / below), fall = (1 - r * r) * (1 - r * r);
+      const ts = t * (1 + amt * wy * fall), d = ts - t;
+      q.x += vx * d; q.y += vy * d;
+    });
+    // kontur cahaya mengikuti garis tengah hidung + bayangan tipis sejajar di kedua sisi
+    if (!blurOK(ctx)) { spot(ctx, tip.x, tip.y, Math.min(wL, wR) * .45, 'rgba(255,250,242,A)', .28 * k); return; }
+    const P2 = (s, t) => ({ x: br.x + ux * s + vx * (cOff(s) + t), y: br.y + uy * s + vy * (cOff(s) + t) });
+    const w = (wL + wR) / 2, s0 = L * .12, s1 = S(tip) - L * .04;
+    ctx.save(); ctx.lineCap = 'round';
+    ctx.globalCompositeOperation = 'screen'; ctx.filter = `blur(${Math.max(1.5, w * .2)}px)`;
+    ctx.strokeStyle = `rgba(255,248,238,${.33 * k})`; ctx.lineWidth = w * .3; ctx.beginPath();
+    for (let i = 0; i <= 8; i++) { const p = P2(s0 + (s1 - s0) * i / 8, 0); i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); } ctx.stroke();
+    ctx.filter = 'none'; spot(ctx, tip.x, tip.y, w * .4, 'rgba(255,250,242,A)', .26 * k);
+    ctx.globalCompositeOperation = 'multiply'; ctx.filter = `blur(${Math.max(2, w * .3)}px)`;
+    ctx.strokeStyle = `rgba(150,110,90,${.2 * k})`; ctx.lineWidth = w * .4;
+    [[-1, wL], [1, wR]].forEach(([sgn, ws]) => { ctx.beginPath(); for (let i = 0; i <= 8; i++) { const ss = L * .1 + (S(tip) - L * .25) * i / 8, p = P2(ss, sgn * ws * (.5 + .25 * i / 8)); i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); } ctx.stroke(); });
+    ctx.restore();
+  }
+
+  /* hidung (cara lama, untuk data titik wajah lama) */
+  function noseLegacy(ctx, f, g, W, H, k) {
     const br = P(f, 'bridge', W, H), tip = P(f, 'nose', W, H);
     const nl = f.nl ? P(f, 'nl', W, H) : { x: tip.x - g.fw * .09, y: tip.y }, nr = f.nr ? P(f, 'nr', W, H) : { x: tip.x + g.fw * .09, y: tip.y };
     const half = Math.max(4, dist(nl, nr) * .5), len = Math.max(6, dist(br, tip));

@@ -850,7 +850,7 @@ function initBooth() {
     detC.width = Math.round(src.width * sc); detC.height = Math.round(src.height * sc);
     detC.getContext('2d').drawImage(src, 0, 0, detC.width, detC.height);
     STICKERS.detect(detC, needBeautyOnly() ? 640 : 416).then(f => {
-      if (f.length) { liveFaces = STICKERS.smooth(liveFaces, f, .65); lostFrames = 0; }
+      if (f.length) { liveFaces = STICKERS.smooth(liveFaces, f, needBeautyOnly() ? .85 : .65); lostFrames = 0; }
       else if (++lostFrames > 3) liveFaces = [];
     }).catch(() => {}).finally(() => { detBusy = false; });
   }

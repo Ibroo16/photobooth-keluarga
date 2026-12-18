@@ -8,7 +8,7 @@ const LIST = {
   none: 'Tanpa Stiker', kacamata: 'Kacamata Keren', hati: 'Kacamata Hati', pesta: 'Topi Pesta',
   mahkota: 'Mahkota', kelinci: 'Telinga Kelinci', kumis: 'Kumis', merona: 'Pipi Merona'
 };
-let state = 'idle', loading = null, opts = null;
+let state = 'idle', loading = null, opts = null, fullLM = false;
 
 function loadScript(src) {
   return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('gagal memuat ' + src)); document.head.appendChild(s); });
@@ -21,7 +21,9 @@ function load() {
     try { await faceapi.tf.setBackend('webgl'); } catch (e) {}
     await faceapi.tf.ready();
     await faceapi.nets.tinyFaceDetector.loadFromUri('./');
-    await faceapi.nets.faceLandmark68TinyNet.loadFromUri('./');
+    // model titik wajah penuh (lebih presisi untuk efek kecantikan); mini sebagai cadangan
+    try { await faceapi.nets.faceLandmark68Net.loadFromUri('./'); fullLM = true; }
+    catch (e) { await faceapi.nets.faceLandmark68TinyNet.loadFromUri('./'); fullLM = false; }
     opts = new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.35 });
     state = 'ready';
   })().catch(e => { state = 'error'; loading = null; throw e; });
@@ -34,7 +36,7 @@ function summarize(lm, W, H) {
   const p = lm.positions.map(q => ({ x: q.x / W, y: q.y / H }));
   return {
     e1: avg(p, 36, 41), e2: avg(p, 42, 47), b1: avg(p, 17, 21), b2: avg(p, 22, 26),
-    nose: p[33], lipTop: p[51], chin: p[8], j1: p[2], j2: p[14], bridge: p[27], nl: p[31], nr: p[35],
+    nose: p[33], lipTop: p[51], chin: p[8], j1: p[2], j2: p[14], bridge: p[27], nl: p[31], nr: p[35], n28: p[28], n29: p[29], n30: p[30],
     mL: p[48], mR: p[54], lipBot: p[57], inTop: p[62], inBot: p[66], e1a: p[36], e1b: p[39], e2a: p[42], e2b: p[45]
   };
 }
@@ -43,7 +45,13 @@ async function detect(input, size) {
   if (state !== 'ready') return [];
   const W = input.width || input.videoWidth, H = input.height || input.videoHeight;
   const o = size ? (optCache[size] = optCache[size] || new faceapi.TinyFaceDetectorOptions({ inputSize: size, scoreThreshold: 0.35 })) : opts;
-  const res = await faceapi.detectAllFaces(input, o).withFaceLandmarks(true);
+  const raw = await faceapi.detectAllFaces(input, o).withFaceLandmarks(!fullLM);
+  // buang deteksi ganda: kotak yang sebagian besar menumpuk wajah lain yang lebih yakin
+  const res = raw.slice().sort((a, b) => b.detection.score - a.detection.score).filter((r, i, arr) => {
+    const A = r.detection.box;
+    return !arr.slice(0, i).some(q => { const B = q.detection.box, ix = Math.max(0, Math.min(A.right, B.right) - Math.max(A.left, B.left)), iy = Math.max(0, Math.min(A.bottom, B.bottom) - Math.max(A.top, B.top));
+      return ix * iy / Math.min(A.area, B.area) > .35; });
+  });
   return res.map(r => summarize(r.landmarks, W, H));
 }
 /* haluskan gerakan antara deteksi */
