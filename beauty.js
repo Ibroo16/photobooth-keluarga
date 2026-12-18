@@ -28,36 +28,61 @@
   }
   function spot(x, cx, cy, r, col, a) { const g = x.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, col.replace('A', a)); g.addColorStop(1, col.replace('A', 0)); x.fillStyle = g; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill(); }
 
-  /* ---------- wajah glowing ---------- */
+  /* ---------- wajah glowing ----------
+   * Penghalusan & pencerahan memakai MASKER WARNA KULIT (bukan sekadar elips), jadi merata
+   * di seluruh kulit wajah + leher, sementara mata, alis, rambut, kacamata dan latar tetap tajam. */
+  function sample(d, bw, X, Y, px, py, r) {
+    let R = 0, G = 0, B = 0, n = 0;
+    for (let y = Math.round(py - r); y <= py + r; y += 2) for (let x = Math.round(px - r); x <= px + r; x += 2) {
+      const xx = x - X, yy = y - Y; if (xx < 0 || yy < 0 || xx >= bw || yy >= d.length / 4 / bw) continue;
+      const i = (yy * bw + xx) * 4; R += d[i]; G += d[i + 1]; B += d[i + 2]; n++;
+    }
+    return n ? [R / n, G / n, B / n] : null;
+  }
+  const cbcr = (r, g, b) => [128 - .168736 * r - .331264 * g + .5 * b, 128 + .5 * r - .418688 * g - .081312 * b];
   function glow(ctx, g, W, H, k) {
-    const pad = g.fw * .2, X = Math.max(0, Math.floor(g.c.x - g.rx - pad)), Y = Math.max(0, Math.floor(g.c.y - g.ry - pad));
-    const X2 = Math.min(W, Math.ceil(g.c.x + g.rx + pad)), Y2 = Math.min(H, Math.ceil(g.c.y + g.ry + pad)), bw = X2 - X, bh = Y2 - Y;
+    const faceH = g.chin.y - g.top.y, X = Math.max(0, Math.floor(g.c.x - g.rx * 1.45)), Y = Math.max(0, Math.floor(g.top.y - faceH * .08));
+    const X2 = Math.min(W, Math.ceil(g.c.x + g.rx * 1.45)), Y2 = Math.min(H, Math.ceil(g.chin.y + faceH * .5)), bw = X2 - X, bh = Y2 - Y;
     if (bw < 8 || bh < 8) return;
-    // 1) haluskan kulit: salinan buram, hanya di dalam elips wajah
-    const div = Math.max(3, g.fw / 55), sw = Math.max(4, Math.round(bw / div)), sh = Math.max(4, Math.round(bh / div));
+    const im = ctx.getImageData(X, Y, bw, bh), s = im.data;
+    // salinan buram (kecilkan-besarkan) untuk penghalusan kulit
+    const div = Math.max(3, g.fw / 50), sw = Math.max(4, Math.round(bw / div)), sh = Math.max(4, Math.round(bh / div));
     const small = mk(sw, sh); small.getContext('2d').drawImage(ctx.canvas, X, Y, bw, bh, 0, 0, sw, sh);
     const soft = mk(bw, bh), sx = soft.getContext('2d'); sx.imageSmoothingQuality = 'high'; sx.drawImage(small, 0, 0, bw, bh);
-    sx.globalCompositeOperation = 'destination-in'; sx.translate(-X, -Y); maskEllipse(sx, g, .35);
-    ctx.save(); ctx.globalAlpha = .5 * k; ctx.drawImage(soft, X, Y); ctx.restore();
-    // 2) kilau sehat: cerahkan & hangatkan wajah lembut
-    const lit = mk(bw, bh), lx = lit.getContext('2d'); lx.translate(-X, -Y);
-    lx.fillStyle = 'rgba(255,236,226,1)'; maskEllipse(lx, g, .5);
-    lx.globalCompositeOperation = 'source-in'; lx.fillStyle = 'rgba(255,236,226,1)'; lx.fillRect(X, Y, bw, bh);
-    ctx.save(); ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = .55 * k; ctx.drawImage(lit, X, Y); ctx.restore();
-    // 3) titik cahaya "dewy": dahi, tulang pipi, batang hidung, dagu
-    const u = g.fw, nose = mid(g.eyes, g.chin);
-    const cheekL = { x: g.e1.x - u * .06, y: g.e1.y + u * .2 }, cheekR = { x: g.e2.x + u * .06, y: g.e2.y + u * .2 };
-    ctx.save(); ctx.globalCompositeOperation = 'screen';
-    const col = 'rgba(255,250,240,A)';
-    spot(ctx, (g.brow.x + g.top.x) / 2, (g.brow.y + g.top.y) / 2, u * .2, col, .22 * k);
-    spot(ctx, cheekL.x, cheekL.y, u * .14, col, .26 * k); spot(ctx, cheekR.x, cheekR.y, u * .14, col, .26 * k);
-    spot(ctx, nose.x, nose.y - u * .05, u * .07, col, .22 * k);
-    spot(ctx, g.chin.x, g.chin.y - u * .08, u * .08, col, .14 * k);
-    ctx.restore();
-    // 4) pendar lembut di sekeliling wajah
-    ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = .1 * k;
-    const halo = mk(bw, bh), hx = halo.getContext('2d'); hx.drawImage(small, 0, 0, bw, bh); hx.globalCompositeOperation = 'destination-in'; hx.translate(-X, -Y); maskEllipse(hx, g, .8);
-    ctx.drawImage(halo, X, Y); ctx.restore();
+    const bl = sx.getImageData(0, 0, bw, bh).data;
+    // warna kulit acuan: rata-rata pipi kiri, pipi kanan, dahi
+    const u = g.fw, pts = [[g.e1.x, g.e1.y + u * .2], [g.e2.x, g.e2.y + u * .2], [g.brow.x, g.brow.y - u * .1]];
+    const refs = pts.map(([px, py]) => sample(s, bw, X, Y, px, py, u * .05)).filter(Boolean);
+    if (!refs.length) return;
+    const ref = refs.map(c => cbcr(c[0], c[1], c[2])), tol = 15, soft2 = 20;
+    // wilayah: elips besar wajah + leher dengan tepi sangat lembut
+    const ecx = g.c.x - X, ecy = (g.top.y + g.chin.y + faceH * .35) / 2 - Y, erx = g.rx * 1.35, ery = (faceH * 1.35) / 2 + faceH * .1;
+    const amt = .6 * k, lift = .09 * k;
+    // titik cahaya "dewy" (dahi, tulang pipi, batang hidung, dagu) — hanya mengenai kulit
+    const nose = mid(g.eyes, g.chin);
+    const spots = [[(g.brow.x + g.top.x) / 2, (g.brow.y + g.top.y) / 2, u * .2, .16], [g.e1.x - u * .06, g.e1.y + u * .2, u * .14, .2], [g.e2.x + u * .06, g.e2.y + u * .2, u * .14, .2],
+      [nose.x, nose.y - u * .05, u * .07, .18], [g.chin.x, g.chin.y - u * .08, u * .08, .1]].map(([x, y, r, s]) => [x - X, y - Y, r, s * k]);
+    for (let yy = 0; yy < bh; yy++) {
+      const ny = (yy - ecy) / ery;
+      for (let xx = 0; xx < bw; xx++) {
+        const nx = (xx - ecx) / erx, rr = Math.sqrt(nx * nx + ny * ny); if (rr >= 1) continue;
+        const wr = rr < .7 ? 1 : 1 - (rr - .7) / .3;
+        const i = (yy * bw + xx) * 4, r = s[i], gg = s[i + 1], b = s[i + 2], lum = .299 * r + .587 * gg + .114 * b;
+        if (lum < 35) continue;
+        const [cb, cr] = cbcr(r, gg, b);
+        let dm = 1e9; for (const q of ref) { const dd = Math.hypot(cb - q[0], cr - q[1]); if (dd < dm) dm = dd; }
+        const ws = dm <= tol ? 1 : dm >= tol + soft2 ? 0 : 1 - (dm - tol) / soft2;
+        const a = ws * wr; if (a <= 0) continue;
+        // penjaga tepi: jangan campur kalau warna buram jauh beda (dagu/leher, batas rambut, topi)
+        const lb = .299 * bl[i] + .587 * bl[i + 1] + .114 * bl[i + 2], edge = Math.abs(lb - lum);
+        const m = a * amt * (edge >= 26 ? 0 : 1 - edge / 26);
+        let R = r + (bl[i] - r) * m, G = gg + (bl[i + 1] - gg) * m, B = b + (bl[i + 2] - b) * m;
+        let sp = 0; for (const q of spots) { const dx = xx - q[0], dy = yy - q[1], t = 1 - (dx * dx + dy * dy) / (q[2] * q[2]); if (t > 0) sp += q[3] * t * t; }
+        const l2 = a * (lift + sp); R += (255 - R) * l2 + a * 3 * k; G += (255 - G) * l2; B += (255 - B) * l2 - a * 2 * k;
+        s[i] = R; s[i + 1] = G; s[i + 2] = B;
+      }
+    }
+    ctx.putImageData(im, X, Y);
   }
 
   /* ---------- hidung mancung ---------- */
@@ -162,7 +187,7 @@
     for (const f of faces) {
       if (!f || !f.e1 || !f.chin) continue;
       const g = geo(f, W, H);
-      if (g.fw < 30) continue;              // wajah terlalu kecil
+      if (g.fw < 14) continue;              // wajah terlalu kecil untuk diproses
       if (o.slim) slim(ctx, g, 1);            // bentuk dulu, baru warna
       if (o.eyes) eyes(ctx, f, W, H, 1);
       if (o.nose) nose(ctx, f, g, W, H, 1);

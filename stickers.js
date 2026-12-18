@@ -22,7 +22,7 @@ function load() {
     await faceapi.tf.ready();
     await faceapi.nets.tinyFaceDetector.loadFromUri('./');
     await faceapi.nets.faceLandmark68TinyNet.loadFromUri('./');
-    opts = new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.45 });
+    opts = new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.35 });
     state = 'ready';
   })().catch(e => { state = 'error'; loading = null; throw e; });
   return loading;
@@ -38,10 +38,12 @@ function summarize(lm, W, H) {
     mL: p[48], mR: p[54], lipBot: p[57], inTop: p[62], inBot: p[66], e1a: p[36], e1b: p[39], e2a: p[42], e2b: p[45]
   };
 }
-async function detect(input) {
+const optCache = {};
+async function detect(input, size) {
   if (state !== 'ready') return [];
   const W = input.width || input.videoWidth, H = input.height || input.videoHeight;
-  const res = await faceapi.detectAllFaces(input, opts).withFaceLandmarks(true);
+  const o = size ? (optCache[size] = optCache[size] || new faceapi.TinyFaceDetectorOptions({ inputSize: size, scoreThreshold: 0.35 })) : opts;
+  const res = await faceapi.detectAllFaces(input, o).withFaceLandmarks(true);
   return res.map(r => summarize(r.landmarks, W, H));
 }
 /* haluskan gerakan antara deteksi */

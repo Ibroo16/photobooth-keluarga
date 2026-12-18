@@ -841,14 +841,15 @@ function initBooth() {
   }
   const BEAUTY_KEYS = ['glowFace', 'noseSlim', 'slimFace', 'bigEyes', 'lipTint', 'blush'];
   const needFaces = () => S.sticker !== 'none' || BEAUTY_KEYS.some(k => S[k]);
+  const needBeautyOnly = () => BEAUTY_KEYS.some(k => S[k]);
   const beautyOpts = () => ({ glow: !!S.glowFace, nose: !!S.noseSlim, slim: !!S.slimFace, eyes: !!S.bigEyes, lips: !!S.lipTint, blush: !!S.blush });
   function kickDetect(src) {
     if (detBusy || STICKERS.state !== 'ready') return;
     detBusy = true;
-    const sc = Math.min(1, 416 / Math.max(src.width, src.height));
+    const sc = Math.min(1, (needBeautyOnly() ? 800 : 560) / Math.max(src.width, src.height));
     detC.width = Math.round(src.width * sc); detC.height = Math.round(src.height * sc);
     detC.getContext('2d').drawImage(src, 0, 0, detC.width, detC.height);
-    STICKERS.detect(detC).then(f => {
+    STICKERS.detect(detC, needBeautyOnly() ? 640 : 416).then(f => {
       if (f.length) { liveFaces = STICKERS.smooth(liveFaces, f, .65); lostFrames = 0; }
       else if (++lostFrames > 3) liveFaces = [];
     }).catch(() => {}).finally(() => { detBusy = false; });
@@ -978,7 +979,7 @@ function initBooth() {
     x.setTransform(1, 0, 0, 1, 0, 0);
     let faces = [];
     if (needFaces() && STICKERS.state === 'ready') {
-      try { const sc = Math.min(1, 640 / Math.max(w, h)), d = document.createElement('canvas'); d.width = Math.round(w * sc); d.height = Math.round(h * sc); d.getContext('2d').drawImage(c, 0, 0, d.width, d.height); faces = await STICKERS.detect(d); } catch (e) {}
+      try { const sc = Math.min(1, 1280 / Math.max(w, h)), d = document.createElement('canvas'); d.width = Math.round(w * sc); d.height = Math.round(h * sc); d.getContext('2d').drawImage(c, 0, 0, d.width, d.height); faces = await STICKERS.detect(d, 800); } catch (e) {}
       if (!faces.length) faces = mapFaces(liveFaces, isFront() && !mir);
     }
     BEAUTY.apply(x, faces, w, h, beautyOpts());
