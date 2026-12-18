@@ -21,6 +21,7 @@
 <script src="custom.js"></script>
 <script src="looks.js"></script>
 <script src="stickers.js"></script>
+<script src="beauty.js"></script>
 <style>
   :root{--bg:#14110f;--panel:#1f1a17;--line:#3a312b;--text:#f6efe6;--muted:#b9ab9c;--accent:#f2b45a;--ok:#7bd389;--warn:#f2b45a;--err:#ef7a6b}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -445,7 +446,7 @@
     <div class="bar">
       <div class="lookwrap">
         <button class="looktoggle" id="lookToggle" title="Tampilkan / sembunyikan filter (tombol F)"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg><span id="lookToggleTxt">Sembunyikan filter</span></button>
-        <div class="looks"><div class="group" id="filterChips"></div><div class="group" id="effectChips"></div><div class="group" id="stickerChips"></div></div>
+        <div class="looks"><div class="group" id="filterChips"></div><div class="group" id="effectChips"></div><div class="group" id="beautyChips"></div><div class="group" id="stickerChips"></div></div>
       </div>
       <div class="shutwrap">
         <label class="namebox" id="nameBox" title="Nama ini akan tercetak di foto">
@@ -706,7 +707,7 @@ function initBooth() {
     title: 'Kumpul Keluarga Besar', subtitle: '17 Desember 2026',
     countdown: 3, autoClose: 20, mirror: true, sound: true,
     wm: false, wmText: '', wmPos: 'br',
-    template: 'klasik', filter: 'none', effect: 'none', cameraId: '', facing: 'user', prompts: true, confetti: true, hideLooks: false, mode: 'foto', sticker: 'none', msgSeconds: 15, clearName: true,
+    template: 'klasik', filter: 'none', effect: 'none', cameraId: '', facing: 'user', prompts: true, confetti: true, hideLooks: false, mode: 'foto', sticker: 'none', glowFace: false, noseSlim: false, msgSeconds: 15, clearName: true,
     scriptUrl: '', secret: '', share: true, room: ''
   };
   let S = { ...DEFAULTS };
@@ -766,6 +767,12 @@ function initBooth() {
         const b = document.createElement('button'); b.className = 'chip'; b.textContent = v.label; b.setAttribute('aria-pressed', S[key] === k);
         b.onclick = () => setLook(key, k); box.appendChild(b);
       });
+    });
+    const bc = $('#beautyChips'); bc.innerHTML = '<span class="glabel">Kecantikan</span>';
+    [['glowFace', '✨ Wajah glowing'], ['noseSlim', '👃 Hidung mancung']].forEach(([key, label]) => {
+      const b = document.createElement('button'); b.className = 'chip'; b.textContent = label; b.setAttribute('aria-pressed', !!S[key]);
+      b.onclick = () => { S[key] = !S[key]; saveS(); if (S[key]) ensureStickers(); applyLook(); broadcastState(); };
+      bc.appendChild(b);
     });
     document.body.dataset.cmode = S.mode;
     const mc = $('#modeChips'); mc.innerHTML = '<span class="thumb"></span>';
@@ -830,6 +837,8 @@ function initBooth() {
     if (STICKERS.state !== 'loading') toast('Menyiapkan stiker wajah… (sekali saja)', 4000);
     return STICKERS.load().then(() => { toast('Stiker siap! Hadapkan wajah ke kamera 😎'); }).catch(() => toast('Stiker gagal dimuat. Cek internet lalu pilih stiker lagi.'));
   }
+  const needFaces = () => S.sticker !== 'none' || S.glowFace || S.noseSlim;
+  const beautyOpts = () => ({ glow: !!S.glowFace, nose: !!S.noseSlim });
   function kickDetect(src) {
     if (detBusy || STICKERS.state !== 'ready') return;
     detBusy = true;
@@ -850,7 +859,7 @@ function initBooth() {
   let pvFrame = 0, pvSkip = 0, pvCost = 0;
   function pvLoop() {
     requestAnimationFrame(pvLoop);
-    const active = S.mode !== 'ucapan' && (S.filter !== 'none' || S.effect !== 'none' || S.sticker !== 'none') && stream && video.videoWidth;
+    const active = S.mode !== 'ucapan' && (S.filter !== 'none' || S.effect !== 'none' || needFaces()) && stream && video.videoWidth;
     pv.style.display = active ? 'block' : 'none'; video.style.visibility = active ? 'hidden' : 'visible';
     if (!active) return;
     if (pvCost > 30 && (pvSkip++ % 2)) return;        // perangkat lambat: setengah frame
@@ -860,7 +869,8 @@ function initBooth() {
     pctx.setTransform(1, 0, 0, 1, 0, 0);
     if (isFront()) { pctx.translate(w, 0); pctx.scale(-1, 1); }
     pctx.drawImage(video, 0, 0, w, h); pctx.setTransform(1, 0, 0, 1, 0, 0);
-    if (S.sticker !== 'none') kickDetect(pv);
+    if (needFaces()) kickDetect(pv);
+    BEAUTY.apply(pctx, liveFaces, w, h, beautyOpts());
     LOOKS.applyFilter(pctx, w, h, S.filter);
     if (S.sticker !== 'none') STICKERS.draw(pctx, liveFaces, S.sticker, w, h);
     LOOKS.applyEffect(pctx, w, h, S.effect, pvFrame++);
@@ -964,10 +974,11 @@ function initBooth() {
     x.drawImage(video, 0, 0, w, h);
     x.setTransform(1, 0, 0, 1, 0, 0);
     let faces = [];
-    if (S.sticker !== 'none' && STICKERS.state === 'ready') {
+    if (needFaces() && STICKERS.state === 'ready') {
       try { const sc = Math.min(1, 640 / Math.max(w, h)), d = document.createElement('canvas'); d.width = Math.round(w * sc); d.height = Math.round(h * sc); d.getContext('2d').drawImage(c, 0, 0, d.width, d.height); faces = await STICKERS.detect(d); } catch (e) {}
       if (!faces.length) faces = mapFaces(liveFaces, isFront() && !mir);
     }
+    BEAUTY.apply(x, faces, w, h, beautyOpts());
     LOOKS.applyFilter(x, w, h, S.filter);
     STICKERS.draw(x, faces, S.sticker, w, h);
     LOOKS.applyEffect(x, w, h, S.effect, 0);
@@ -987,8 +998,10 @@ function initBooth() {
     const c = mk(W, H), x = c.getContext('2d', { willReadFrequently: true }), vw = video.videoWidth, vh = video.videoHeight;
     const r = Math.max(W / vw, H / vh), sw = W / r, sh = H / r, sx = (vw - sw) / 2, sy = (vh - sh) / 2, mir = isFront() && S.mirror;
     x.save(); if (mir) { x.translate(W, 0); x.scale(-1, 1); } x.drawImage(video, sx, sy, sw, sh, 0, 0, W, H); x.restore();
+    const bf = needFaces() ? mapFaces(liveFaces, isFront() && !mir, { vw, vh, sx: mir ? vw - sx - sw : sx, sy, sw, sh }) : [];
+    BEAUTY.apply(x, bf, W, H, beautyOpts());
     LOOKS.applyFilter(x, W, H, S.filter);
-    if (S.sticker !== 'none') STICKERS.draw(x, mapFaces(liveFaces, isFront() && !mir, { vw, vh, sx: mir ? vw - sx - sw : sx, sy, sw, sh }), S.sticker, W, H);
+    if (S.sticker !== 'none') STICKERS.draw(x, bf, S.sticker, W, H);
     LOOKS.applyEffect(x, W, H, S.effect, (fi || 0) * 3);
     const g = x.createLinearGradient(0, H * .78, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.6)'); x.fillStyle = g; x.fillRect(0, H * .78, W, H * .22);
     x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle';
@@ -1489,7 +1502,7 @@ function initBooth() {
     refreshPill();
     await startCamera();
     keepAwake(); startPeer(); processQueue(); processDeletes();
-    if (S.sticker !== 'none') ensureStickers();
+    if (needFaces()) ensureStickers();
     if (!S.scriptUrl) setTimeout(() => toast('Tips: buka Pengaturan (ikon gir) untuk menghubungkan Google Drive', 5000), 1500);
   })();
 }

@@ -1,7 +1,7 @@
 /* Photobooth Keluarga — service worker: aplikasi tetap terbuka walau internet lemah */
-const VERSION = 'pbk-v17';
+const VERSION = 'pbk-v18';
 const SHELL = ['./', './index.html', './unduh.html', './templates.js', './looks.js', './stickers.js', './fonts.css', './manifest.webmanifest',
-  './qrcode.js', './peerjs.min.js', './album.js', './custom.js', './wall.js', './jspdf.umd.min.js',
+  './qrcode.js', './peerjs.min.js', './album.js', './custom.js', './wall.js', './beauty.js', './jspdf.umd.min.js',
   './fraunces-latin-600-normal.woff2', './inter-latin-400-normal.woff2', './inter-latin-600-normal.woff2',
   './inter-latin-700-normal.woff2', './caveat-latin-400-normal.woff2', './caveat-latin-700-normal.woff2',
   './bebas-neue-latin-400-normal.woff2', './icon-192.png', './icon-512.png'];
