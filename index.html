@@ -21,7 +21,6 @@
 <script src="custom.js"></script>
 <script src="looks.js"></script>
 <script src="stickers.js"></script>
-<script src="beauty.js"></script>
 <script src="bg.js"></script>
 <script src="gifenc.js" defer></script>
 <style>
@@ -262,10 +261,10 @@
     @media (max-width:375px){.mtabs button{padding:8px 8px;font-size:12.5px}.sheetdone{padding:8px 12px}}
     .mtabs{display:flex;gap:4px;padding:4px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);overflow-x:auto;scrollbar-width:none}
     .mtabs button{border:0;background:transparent;color:#e8dccd;font:600 13px Inter,system-ui,sans-serif;padding:8px 10px;border-radius:999px;white-space:nowrap}
-    body[data-mtab=filter] .mtabs [data-t=filter], body[data-mtab=effect] .mtabs [data-t=effect], body[data-mtab=beauty] .mtabs [data-t=beauty], body[data-mtab=bg] .mtabs [data-t=bg], body[data-mtab=sticker] .mtabs [data-t=sticker]{background:#fff;color:#1b1512}
+    body[data-mtab=filter] .mtabs [data-t=filter], body[data-mtab=effect] .mtabs [data-t=effect], body[data-mtab=bg] .mtabs [data-t=bg], body[data-mtab=sticker] .mtabs [data-t=sticker]{background:#fff;color:#1b1512}
     body.sheet-style .looks{display:block !important}
     body.sheet-style .looks .group{display:none;background:transparent;border:0;padding:0;width:100%;flex-wrap:wrap;gap:8px;max-height:34dvh;overflow-y:auto;backdrop-filter:none}
-    body[data-mtab=filter] #filterChips, body[data-mtab=effect] #effectChips, body[data-mtab=beauty] #beautyChips, body[data-mtab=bg] #bgChips, body[data-mtab=sticker] #stickerChips{display:flex !important}
+    body[data-mtab=filter] #filterChips, body[data-mtab=effect] #effectChips, body[data-mtab=bg] #bgChips, body[data-mtab=sticker] #stickerChips{display:flex !important}
     body.sheet-style .looks .glabel{display:none}
     body.sheet-style .looks .chip{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.14);padding:10px 14px;font-size:14px;border-radius:14px}
     body.sheet-style .looks .chip[aria-pressed=true]{background:#fff;color:#1b1512;border-color:#fff}
@@ -505,9 +504,9 @@
     <div class="bar">
       <div class="mside"><button type="button" class="mbtn" id="mStyleBtn"><i>🎨</i><span>Gaya</span><b class="mdot"></b></button></div>
       <div class="lookwrap">
-        <div class="sheethead"><div class="mtabs" id="mTabs"><button data-t="filter">Filter</button><button data-t="effect">Efek</button><button data-t="beauty">Cantik</button><button data-t="bg">Latar</button><button data-t="sticker">Stiker</button></div><button type="button" class="sheetdone" data-close>Selesai</button></div>
+        <div class="sheethead"><div class="mtabs" id="mTabs"><button data-t="filter">Filter</button><button data-t="effect">Efek</button><button data-t="bg">Latar</button><button data-t="sticker">Stiker</button></div><button type="button" class="sheetdone" data-close>Selesai</button></div>
         <button class="looktoggle" id="lookToggle" title="Tampilkan / sembunyikan filter (tombol F)"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg><span id="lookToggleTxt">Sembunyikan filter</span></button>
-        <div class="looks"><div class="group" id="filterChips"></div><div class="group" id="effectChips"></div><div class="group" id="beautyChips"></div><div class="group" id="bgChips"></div><div class="group" id="stickerChips"></div></div>
+        <div class="looks"><div class="group" id="filterChips"></div><div class="group" id="effectChips"></div><div class="group" id="bgChips"></div><div class="group" id="stickerChips"></div></div>
       </div>
       <div class="shutwrap">
         <label class="namebox" id="nameBox" title="Nama ini akan tercetak di foto">
@@ -773,7 +772,7 @@ function initBooth() {
     title: 'Kumpul Keluarga Besar', subtitle: '', note: '', dateMode: 'auto', dateManual: '', dateFmt: 'long',
     countdown: 3, autoClose: 20, mirror: true, sound: true,
     wm: false, wmText: '', wmPos: 'br',
-    template: 'klasik', filter: 'none', effect: 'none', cameraId: '', facing: 'user', prompts: true, confetti: true, hideLooks: false, mode: 'foto', sticker: 'none', bg: 'none', glowFace: false, noseSlim: false, slimFace: false, bigEyes: false, lipTint: false, blush: false, msgSeconds: 15, clearName: true,
+    template: 'klasik', filter: 'none', effect: 'none', cameraId: '', facing: 'user', prompts: true, confetti: true, hideLooks: false, mode: 'foto', sticker: 'none', bg: 'none', msgSeconds: 15, clearName: true,
     scriptUrl: '', secret: '', share: true, room: ''
   };
   let S = { ...DEFAULTS };
@@ -815,6 +814,7 @@ function initBooth() {
   const MODES = { foto: { label: 'Foto', hint: 'Tekan tombol atau <b>Spasi</b>' }, boomerang: { label: 'Boomerang', hint: 'Bergeraklah saat merekam! · <b>Spasi</b>' }, gif: { label: 'GIF', hint: '4 pose beruntun jadi animasi · <b>Spasi</b>' }, ucapan: { label: 'Video Ucapan', hint: 'Rekam pesan untuk keluarga · <b>Spasi</b>' } };
   if (!MODES[S.mode]) S.mode = 'foto';
   if (!STK[S.sticker]) S.sticker = 'none';
+  if (['glowFace', 'noseSlim', 'slimFace', 'bigEyes', 'lipTint', 'blush'].some(k => k in S)) { ['glowFace', 'noseSlim', 'slimFace', 'bigEyes', 'lipTint', 'blush'].forEach(k => delete S[k]); saveS(); }   // fitur kecantikan dihapus
   if (!BG.LIST[S.bg] || (S.bg === 'custom' && !BG.hasCustom())) S.bg = 'none';
   const kindName = r => r.kind === 'boomerang' ? 'boomerang' : r.kind === 'ucapan' ? 'video ucapan' : r.kind === 'gif' ? 'GIF' : 'foto';
   const isVideo = r => /^video\//.test(r.mime || '');
@@ -848,7 +848,7 @@ function initBooth() {
     $('#evTitle').textContent = S.title; $('#evSub').textContent = S.subtitle;
     video.classList.toggle('mirror', isFront());
     document.body.classList.toggle('looks-hidden', !!S.hideLooks);
-    document.body.classList.toggle('look-on', S.filter !== 'none' || S.effect !== 'none' || S.sticker !== 'none' || S.bg !== 'none' || ['glowFace', 'noseSlim', 'slimFace', 'bigEyes', 'lipTint', 'blush'].some(k => S[k]));
+    document.body.classList.toggle('look-on', S.filter !== 'none' || S.effect !== 'none' || S.sticker !== 'none' || S.bg !== 'none');
     const active = [S.filter !== 'none' ? FILTERS[S.filter].label : '', S.effect !== 'none' ? EFFECTS[S.effect].label : '', S.sticker !== 'none' ? STK[S.sticker] : ''].filter(Boolean).join(' + ');
     $('#lookToggleTxt').innerHTML = S.hideLooks ? 'Filter & Efek' + (active ? ` · <span class="cur"></span>` : '') : 'Sembunyikan filter';
     if (S.hideLooks && active) $('#lookToggleTxt .cur').textContent = active;
@@ -860,14 +860,6 @@ function initBooth() {
         b.onclick = () => setLook(key, k); box.appendChild(b);
       });
     });
-    const bc = $('#beautyChips'); bc.innerHTML = '<span class="glabel">Kecantikan</span>';
-    [['glowFace', '✨ Wajah glowing'], ['noseSlim', '👃 Hidung mancung'], ['slimFace', '💎 Wajah tirus'], ['bigEyes', '👀 Mata besar'], ['lipTint', '💄 Bibir merona'], ['blush', '🌸 Pipi merona']].forEach(([key, label]) => {
-      const b = document.createElement('button'); b.className = 'chip'; b.textContent = label; b.setAttribute('aria-pressed', !!S[key]);
-      b.onclick = () => { S[key] = !S[key]; saveS(); if (S[key]) ensureStickers(); applyLook(); broadcastState(); };
-      bc.appendChild(b);
-    });
-    { const allOn = BEAUTY_KEYS.every(k => S[k]); const b = document.createElement('button'); b.className = 'chip'; b.textContent = allOn ? '↺ Matikan semua' : '🌟 Cantik natural (semua)'; b.setAttribute('aria-pressed', 'false');
-      b.onclick = () => { BEAUTY_KEYS.forEach(k => S[k] = !allOn); saveS(); if (!allOn) ensureStickers(); applyLook(); broadcastState(); }; bc.appendChild(b); }
     const gc = $('#bgChips'); gc.innerHTML = '<span class="glabel">Latar</span>';
     Object.entries(BG.LIST).forEach(([k, v]) => {
       if (k === 'custom' && !BG.hasCustom()) return;
@@ -915,7 +907,7 @@ function initBooth() {
   function toggleLooks() { S.hideLooks = !S.hideLooks; saveS(); applyLook(); }
   $('#lookToggle').onclick = e => { e.currentTarget.blur(); toggleLooks(); };
   /* lembar bawah di HP */
-  const mtab = (() => { try { return localStorage.getItem('pb-mtab') || 'filter'; } catch (e) { return 'filter'; } })();
+  const mtab = (() => { try { const t = localStorage.getItem('pb-mtab') || 'filter'; return t === 'beauty' ? 'filter' : t; } catch (e) { return 'filter'; } })();
   document.body.dataset.mtab = mtab;
   const closeSheets = () => document.body.classList.remove('sheet-style', 'sheet-tpl');
   $('#mStyleBtn').onclick = () => { const on = !document.body.classList.contains('sheet-style'); closeSheets(); document.body.classList.toggle('sheet-style', on); };
@@ -952,18 +944,15 @@ function initBooth() {
     if (STICKERS.state !== 'loading') toast('Menyiapkan stiker wajah… (sekali saja)', 4000);
     return STICKERS.load().then(() => { toast('Stiker siap! Hadapkan wajah ke kamera 😎'); }).catch(() => toast('Stiker gagal dimuat. Cek internet lalu pilih stiker lagi.'));
   }
-  const BEAUTY_KEYS = ['glowFace', 'noseSlim', 'slimFace', 'bigEyes', 'lipTint', 'blush'];
-  const needFaces = () => S.sticker !== 'none' || BEAUTY_KEYS.some(k => S[k]);
-  const needBeautyOnly = () => BEAUTY_KEYS.some(k => S[k]);
-  const beautyOpts = () => ({ glow: !!S.glowFace, nose: !!S.noseSlim, slim: !!S.slimFace, eyes: !!S.bigEyes, lips: !!S.lipTint, blush: !!S.blush });
+  const needFaces = () => S.sticker !== 'none';
   function kickDetect(src) {
     if (detBusy || STICKERS.state !== 'ready') return;
     detBusy = true;
-    const sc = Math.min(1, (needBeautyOnly() ? 800 : 560) / Math.max(src.width, src.height));
+    const sc = Math.min(1, 560 / Math.max(src.width, src.height));
     detC.width = Math.round(src.width * sc); detC.height = Math.round(src.height * sc);
     detC.getContext('2d').drawImage(src, 0, 0, detC.width, detC.height);
-    STICKERS.detect(detC, needBeautyOnly() ? 640 : 416).then(f => {
-      if (f.length) { liveFaces = STICKERS.smooth(liveFaces, f, needBeautyOnly() ? .85 : .65); lostFrames = 0; }
+    STICKERS.detect(detC, 416).then(f => {
+      if (f.length) { liveFaces = STICKERS.smooth(liveFaces, f, .65); lostFrames = 0; }
       else if (++lostFrames > 3) liveFaces = [];
     }).catch(() => {}).finally(() => { detBusy = false; });
   }
@@ -1024,7 +1013,6 @@ function initBooth() {
       pctx.drawImage(video, 0, 0, w, h); pctx.setTransform(1, 0, 0, 1, 0, 0);
     }
     if (needFaces()) kickDetect(pv);
-    BEAUTY.apply(pctx, liveFaces, w, h, beautyOpts());
     LOOKS.applyFilter(pctx, w, h, S.filter);
     if (S.sticker !== 'none') STICKERS.draw(pctx, liveFaces, S.sticker, w, h);
     LOOKS.applyEffect(pctx, w, h, S.effect, pvFrame); pvFrame++;
@@ -1133,7 +1121,6 @@ function initBooth() {
       try { const sc = Math.min(1, 1280 / Math.max(w, h)), d = document.createElement('canvas'); d.width = Math.round(w * sc); d.height = Math.round(h * sc); d.getContext('2d').drawImage(c, 0, 0, d.width, d.height); faces = await STICKERS.detect(d, 800); } catch (e) {}
       if (!faces.length) faces = mapFaces(liveFaces, isFront() && !mir);
     }
-    BEAUTY.apply(x, faces, w, h, beautyOpts());
     LOOKS.applyFilter(x, w, h, S.filter);
     STICKERS.draw(x, faces, S.sticker, w, h);
     LOOKS.applyEffect(x, w, h, S.effect, 0);
@@ -1161,7 +1148,6 @@ function initBooth() {
     const c = raw || rawFrame(W, H), x = c.getContext('2d', { willReadFrequently: true });
     await replaceBg(c, pvFrame + (fi || 0) * 3);
     const bf = c._faces || [];
-    BEAUTY.apply(x, bf, W, H, beautyOpts());
     LOOKS.applyFilter(x, W, H, S.filter);
     if (S.sticker !== 'none') STICKERS.draw(x, bf, S.sticker, W, H);
     LOOKS.applyEffect(x, W, H, S.effect, (fi || 0) * 3);
