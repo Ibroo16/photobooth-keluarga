@@ -218,6 +218,55 @@
   #lightbox.slideshow .lbtns{display:none}
   #lightbox.slideshow img{max-height:96dvh}
 
+  /* ---------- tampilan HP: kamera lega, gaya & template di lembar bawah ---------- */
+  .tplsheet{display:contents}.sheethead,.mbtn,.mside,#sheetShade{display:none}
+  @media (max-width:700px), (max-height:500px) and (pointer:coarse){
+    .controls{gap:10px;padding-top:28px}
+    .tplsheet,.lookwrap{display:none !important}
+    .looktoggle{display:none !important}
+    .bar{grid-template-columns:1fr auto 1fr !important;grid-template-areas:"n n n" "m m m" "l s r" !important;gap:8px 10px !important;row-gap:8px !important}
+    .controls .shutwrap{display:contents}
+    #nameBox{grid-area:n;justify-self:center;min-width:0;width:min(76vw,320px)}
+    #modeChips{grid-area:m;justify-self:center}
+    #shoot{grid-area:s;justify-self:center}
+    #shutHint{display:none}
+    body.sheet-style .controls .shutwrap > *, body.sheet-tpl .controls .shutwrap > *{visibility:hidden}
+    .mside{display:flex;grid-area:l;justify-self:start}.rightside{grid-area:r;justify-self:end;align-items:center}
+    .mbtn{display:flex;flex-direction:column;align-items:center;gap:3px;position:relative;width:64px;padding:9px 0 7px;border-radius:18px;border:1px solid rgba(255,255,255,.28);
+      background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.07));-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);color:#fff}
+    .mbtn i{font-style:normal;font-size:22px;line-height:1}.mbtn span{font:600 11px Inter,system-ui,sans-serif;letter-spacing:.02em}
+    .mbtn .mdot{position:absolute;top:6px;right:9px;width:9px;height:9px;border-radius:50%;background:#ffd27a;box-shadow:0 0 0 2px rgba(0,0,0,.35);display:none}
+    body.look-on .mbtn .mdot{display:block}
+    .namebox{height:38px}.namebox input{font-size:14px}
+    .modes{transform:scale(.92)}
+    .shutter{width:74px !important;height:74px !important}
+    #sheetShade{position:fixed;inset:0;z-index:28}
+    body.sheet-style #sheetShade, body.sheet-tpl #sheetShade{display:block}
+    body.sheet-style .lookwrap, body.sheet-tpl .tplsheet{display:flex !important;flex-direction:column;position:fixed;left:0;right:0;bottom:0;z-index:30;
+      padding:10px 14px max(16px,env(safe-area-inset-bottom));border-radius:26px 26px 0 0;border-top:1px solid rgba(255,255,255,.25);
+      background:linear-gradient(180deg,rgba(40,28,52,.78),rgba(16,10,22,.9));-webkit-backdrop-filter:blur(28px) saturate(1.6);backdrop-filter:blur(28px) saturate(1.6);
+      box-shadow:0 -20px 50px rgba(0,0,0,.45);animation:sheetUp .28s cubic-bezier(.2,.9,.3,1)}
+    @keyframes sheetUp{from{transform:translateY(40%);opacity:0}}
+    body.sheet-style .lookwrap::before, body.sheet-tpl .tplsheet::before{content:"";align-self:center;width:42px;height:5px;border-radius:5px;background:rgba(255,255,255,.35);margin-bottom:8px}
+    .sheethead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+    .sheethead b{font:600 18px Fraunces,Georgia,serif;color:#fff}
+    .sheetdone{border:0;border-radius:999px;padding:8px 16px;font:700 14px Inter,system-ui,sans-serif;background:linear-gradient(180deg,#ffd27a,#f0a53a);color:#3a2200}
+    .mtabs{display:flex;gap:4px;padding:4px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);overflow-x:auto;scrollbar-width:none}
+    .mtabs button{border:0;background:transparent;color:#e8dccd;font:600 13px Inter,system-ui,sans-serif;padding:8px 12px;border-radius:999px;white-space:nowrap}
+    body[data-mtab=filter] .mtabs [data-t=filter], body[data-mtab=effect] .mtabs [data-t=effect], body[data-mtab=beauty] .mtabs [data-t=beauty], body[data-mtab=sticker] .mtabs [data-t=sticker]{background:#fff;color:#1b1512}
+    body.sheet-style .looks{display:block !important}
+    body.sheet-style .looks .group{display:none;background:transparent;border:0;padding:0;width:100%;flex-wrap:wrap;gap:8px;max-height:34dvh;overflow-y:auto;backdrop-filter:none}
+    body[data-mtab=filter] #filterChips, body[data-mtab=effect] #effectChips, body[data-mtab=beauty] #beautyChips, body[data-mtab=sticker] #stickerChips{display:flex !important}
+    body.sheet-style .looks .glabel{display:none}
+    body.sheet-style .looks .chip{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.14);padding:10px 14px;font-size:14px;border-radius:14px}
+    body.sheet-style .looks .chip[aria-pressed=true]{background:#fff;color:#1b1512;border-color:#fff}
+    body.sheet-tpl .rail{display:grid !important;grid-template-columns:repeat(3,1fr);gap:10px;max-height:54dvh;overflow-y:auto;padding:2px}
+    body.sheet-tpl .tpl{width:auto;padding:6px}
+    body.sheet-tpl .tpl img{height:auto;width:100%;max-height:120px;object-fit:contain;background:#0005}
+    body.sheet-tpl .tpl span{white-space:normal;text-align:center;line-height:1.25;font-size:11px}
+    body.sheet-tpl .tpl-add i{width:100%;height:96px}
+    body.sheet-style .controls .shutwrap, body.sheet-tpl .controls .shutwrap{visibility:hidden}
+  }
   @media (max-width:820px){
     .brand b{font-size:19px}.brand small{font-size:12px}
     .tools .pill{display:none}
@@ -442,9 +491,12 @@
   <canvas id="fx"></canvas>
   <div id="recBar"><span class="recdot"></span><span id="recTime">0:00</span><div class="recprog"><i id="recProg"></i></div><button id="recStop">■ Selesai</button></div>
   <footer class="controls">
-    <div class="rail" id="tplRail"></div>
+    <div id="sheetShade"></div>
+    <div class="tplsheet"><div class="sheethead" id="tplHead"><b>Pilih template</b><button type="button" class="sheetdone" data-close>Selesai</button></div><div class="rail" id="tplRail"></div></div>
     <div class="bar">
+      <div class="mside"><button type="button" class="mbtn" id="mStyleBtn"><i>🎨</i><span>Gaya</span><b class="mdot"></b></button></div>
       <div class="lookwrap">
+        <div class="sheethead"><div class="mtabs" id="mTabs"><button data-t="filter">Filter</button><button data-t="effect">Efek</button><button data-t="beauty">Cantik</button><button data-t="sticker">Stiker</button></div><button type="button" class="sheetdone" data-close>Selesai</button></div>
         <button class="looktoggle" id="lookToggle" title="Tampilkan / sembunyikan filter (tombol F)"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg><span id="lookToggleTxt">Sembunyikan filter</span></button>
         <div class="looks"><div class="group" id="filterChips"></div><div class="group" id="effectChips"></div><div class="group" id="beautyChips"></div><div class="group" id="stickerChips"></div></div>
       </div>
@@ -459,6 +511,7 @@
         <div class="hint kb" id="shutHint">Tekan tombol atau <b>Spasi</b></div>
       </div>
       <div class="rightside">
+        <button type="button" class="mbtn" id="mTplBtn"><i>🖼️</i><span>Template</span></button>
         <button class="icon" id="flipBtn" title="Ganti kamera" style="display:none"><svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v12H3z"/><path d="M9 13a3 3 0 0 1 5-2.2M15 13a3 3 0 0 1-5 2.2"/><path d="M14 9v2h-2M10 17v-2h2"/></svg></button>
       </div>
     </div>
@@ -757,6 +810,7 @@ function initBooth() {
     $('#evTitle').textContent = S.title; $('#evSub').textContent = S.subtitle;
     video.classList.toggle('mirror', isFront());
     document.body.classList.toggle('looks-hidden', !!S.hideLooks);
+    document.body.classList.toggle('look-on', S.filter !== 'none' || S.effect !== 'none' || S.sticker !== 'none' || ['glowFace', 'noseSlim', 'slimFace', 'bigEyes', 'lipTint', 'blush'].some(k => S[k]));
     const active = [S.filter !== 'none' ? FILTERS[S.filter].label : '', S.effect !== 'none' ? EFFECTS[S.effect].label : '', S.sticker !== 'none' ? STK[S.sticker] : ''].filter(Boolean).join(' + ');
     $('#lookToggleTxt').innerHTML = S.hideLooks ? 'Filter & Efek' + (active ? ` · <span class="cur"></span>` : '') : 'Sembunyikan filter';
     if (S.hideLooks && active) $('#lookToggleTxt .cur').textContent = active;
@@ -814,6 +868,19 @@ function initBooth() {
   }
   function toggleLooks() { S.hideLooks = !S.hideLooks; saveS(); applyLook(); }
   $('#lookToggle').onclick = e => { e.currentTarget.blur(); toggleLooks(); };
+  /* lembar bawah di HP */
+  const mtab = (() => { try { return localStorage.getItem('pb-mtab') || 'filter'; } catch (e) { return 'filter'; } })();
+  document.body.dataset.mtab = mtab;
+  const closeSheets = () => document.body.classList.remove('sheet-style', 'sheet-tpl');
+  $('#mStyleBtn').onclick = () => { const on = !document.body.classList.contains('sheet-style'); closeSheets(); document.body.classList.toggle('sheet-style', on); };
+  $('#mTplBtn').onclick = () => { const on = !document.body.classList.contains('sheet-tpl'); closeSheets(); document.body.classList.toggle('sheet-tpl', on);
+    if (on) setTimeout(() => document.querySelector('#tplRail .tpl[aria-pressed=true]')?.scrollIntoView({ block: 'center' }), 60); };
+  $('#sheetShade').onclick = closeSheets;
+  $('#tplRail').addEventListener('click', e => { const t = e.target.closest('.tpl'); if (t && !t.classList.contains('tpl-add') && document.body.classList.contains('sheet-tpl')) setTimeout(closeSheets, 180); });
+  document.querySelectorAll('.sheetdone[data-close]').forEach(b => b.onclick = closeSheets);
+  $('#mTabs').querySelectorAll('button').forEach(b => b.onclick = () => { document.body.dataset.mtab = b.dataset.t; try { localStorage.setItem('pb-mtab', b.dataset.t); } catch (e) {} });
+  addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); });
+  $('#shoot').addEventListener('pointerdown', closeSheets);
   function setLook(key, val) {
     const list = key === 'filter' ? FILTERS : key === 'effect' ? EFFECTS : STK; if (!list[val]) return;
     S[key] = val; saveS(); applyLook(); broadcastState();
@@ -1475,7 +1542,7 @@ function initBooth() {
     if (err) { out.style.color = 'var(--err)'; out.textContent = err; }
     else { out.style.color = 'var(--ok)'; out.textContent = form.elements.secret.value ? '✓ Terhubung ke folder terkunci' : '✓ Terhubung (mode publik: bisa unggah tanpa kata kunci, hapus dari Drive butuh kata kunci)'; }
   };
-  document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
+  document.querySelectorAll('dialog [data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
 
   /* ---- layar penuh & keyboard ---- */
   if (!document.documentElement.requestFullscreen) $('#fsBtn').style.display = 'none';
