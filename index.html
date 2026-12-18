@@ -1693,16 +1693,22 @@ function initBooth() {
   };
   /* ---- mulai ---- */
   (async () => {
-    PBCustom.configure({ api: () => S.scriptUrl, secret: () => S.secret, onChange: () => { buildRail(); applyLook(); broadcastState(); } });
-    try { await PBCustom.load(); await PBCustom.prepWatermark(); } catch (e) {}
-    setTimeout(() => PBCustom.sync(), 1500);                      // ambil template dari database
-    setInterval(() => { if (!busy) PBCustom.sync(); }, 120000);  // cek template baru tiap 2 menit
+    // kamera dulu: apa pun yang gagal sesudahnya, kamera tetap menyala
+    const safe = async (fn, label) => { try { await fn(); } catch (e) { console.warn(label, e); } };
+    const within = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms))]);
+    try { applyLook(); } catch (e) { console.warn('look', e); }
+    pvLoop();
+    await safe(() => startCamera(), 'kamera');
+    await safe(async () => {
+      if (PBCustom.configure) PBCustom.configure({ api: () => S.scriptUrl, secret: () => S.secret, onChange: () => { buildRail(); applyLook(); broadcastState(); } });
+      await within(PBCustom.load(), 4000); await within(PBCustom.prepWatermark(), 3000);
+    }, 'template');
+    if (PBCustom.sync) { setTimeout(() => PBCustom.sync(), 1500); setInterval(() => { if (!busy) PBCustom.sync(); }, 120000); }
     if (!PB.templates.some(t => t.id === S.template)) S.template = 'klasik';
-    applyLook(); buildRail(); pvLoop();
-    try { db = await openDB(); } catch (e) { toast('Penyimpanan lokal tidak tersedia'); }
-    refreshPill();
-    await startCamera();
-    keepAwake(); startPeer(); processQueue(); processDeletes();
+    await safe(async () => { applyLook(); await buildRail(); }, 'tampilan');
+    try { db = await within(openDB(), 4000); if (!db) throw new Error('timeout'); } catch (e) { toast('Penyimpanan lokal tidak tersedia'); }
+    await safe(() => refreshPill(), 'pill');
+    await safe(() => { keepAwake(); startPeer(); processQueue(); processDeletes(); }, 'layanan');
     if (needFaces()) ensureStickers();
     if (S.bg !== 'none') ensureBg();
     if (!S.scriptUrl) setTimeout(() => toast('Tips: buka Pengaturan (ikon gir) untuk menghubungkan Google Drive', 5000), 1500);

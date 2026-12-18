@@ -1,5 +1,5 @@
 /* Photobooth Keluarga — service worker: aplikasi tetap terbuka walau internet lemah */
-const VERSION = 'pbk-v31';
+const VERSION = 'pbk-v32';
 const SHELL = ['./', './index.html', './unduh.html', './templates.js', './looks.js', './bg.js', './gifenc.js', './stickers.js', './fonts.css', './manifest.webmanifest',
   './qrcode.js', './peerjs.min.js', './album.js', './custom.js', './wall.js', './jspdf.umd.min.js',
   './fraunces-latin-600-normal.woff2', './inter-latin-400-normal.woff2', './inter-latin-600-normal.woff2',
@@ -21,8 +21,14 @@ self.addEventListener('fetch', e => {
       .catch(() => caches.match('./index.html')));
     return;
   }
+  // kode aplikasi (js, css, json, html): selalu versi terbaru dulu, cadangan cache hanya bila offline.
+  // Ini mencegah campuran file lama & baru sesudah pembaruan (penyebab kamera tidak muncul).
+  const isCode = /\.(js|css|json|webmanifest|html)$/.test(url.pathname) && !url.pathname.includes('/seg/');
+  const save = res => { if (res.ok) { const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); } return res; };
+  if (isCode) { e.respondWith(fetch(req, { cache: 'no-cache' }).then(save).catch(() => caches.match(req))); return; }
+  // berkas besar yang jarang berubah (font, gambar, model): cache dulu, perbarui di belakang
   e.respondWith(caches.match(req).then(hit => {
-    const net = fetch(req).then(res => { if (res.ok) { const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); } return res; }).catch(() => hit);
+    const net = fetch(req).then(save).catch(() => hit);
     return hit || net;
   }));
 });
